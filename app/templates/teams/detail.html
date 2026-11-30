@@ -15,12 +15,21 @@
   {% if not turma.archived_at %}
   <section class="card" style="padding:24px; margin-bottom:20px;">
     <h3>Convidar estudantes</h3>
-    <p class="page-sub">Informe um ou mais e-mails, separados por linha ou vírgula. O convite ficará disponível na página Turmas para a pessoa que entrar ou se cadastrar com esse e-mail.</p>
+    <p class="page-sub">Comece a digitar para encontrar estudantes cadastrados. Você também pode informar e-mails que ainda não têm conta; eles receberão um convite pendente.</p>
     <form method="POST" action="{{ url_for('convidar_alunos_turma', team_id=turma.id) }}" class="form">
       {{ formulario_acao.hidden_tag() }}
       <label for="emails">E-mails dos estudantes</label>
-      <textarea id="emails" name="emails" rows="4" required></textarea>
-      <button class="btn btn-primary" type="submit">Registrar convites</button>
+      <div class="team-email-autocomplete" data-suggestions-url="{{ url_for('sugestoes_estudantes_turma', team_id=turma.id) }}">
+        <div class="team-email-entry" id="email-entry">
+          <div class="team-email-chips" id="email-chips" aria-live="polite"></div>
+          <input id="emails" type="text" autocomplete="off" placeholder="Digite um nome ou e-mail..."
+            aria-autocomplete="list" aria-controls="email-suggestions" aria-expanded="false">
+        </div>
+        <div id="email-suggestions" class="team-email-suggestions" role="listbox" aria-label="Estudantes cadastrados" hidden></div>
+      </div>
+      <input type="hidden" id="email-values" name="emails">
+      <p id="email-suggestion-status" class="page-sub" aria-live="polite"></p>
+      <button class="btn btn-primary" type="submit">Adicionar estudantes</button>
     </form>
   </section>
 
@@ -48,8 +57,14 @@
     <h3>Avisos da turma</h3>
     <form method="POST" action="{{ url_for('publicar_aviso_turma', team_id=turma.id) }}" class="form">
       {{ formulario_acao.hidden_tag() }}
-      <label for="notice-title">Título</label><input id="notice-title" name="title" maxlength="160" required>
-      <label for="notice-body">Aviso</label><textarea id="notice-body" name="body" rows="4" maxlength="5000" required></textarea>
+      <div class="team-notice-field">
+        <label for="notice-title">Título do aviso</label>
+        <input id="notice-title" name="title" maxlength="160" placeholder="Ex.: Simulado na próxima semana" required>
+      </div>
+      <div class="team-notice-field team-notice-message">
+        <label for="notice-body">Mensagem</label>
+        <textarea id="notice-body" name="body" rows="4" maxlength="5000" placeholder="Escreva as informações que os estudantes precisam saber..." required></textarea>
+      </div>
       <button class="btn btn-primary" type="submit">Publicar aviso</button>
     </form>
     {% if avisos %}<div class="task-list" style="margin-top:18px;">
@@ -60,15 +75,20 @@
   <section class="card" style="padding:24px; margin-bottom:20px;">
     <h3>Materiais da turma</h3>
     <p class="page-sub">Gerencie materiais complementares que serão visíveis somente para os estudantes desta turma.</p>
-    <a class="btn btn-secondary" href="{{ url_for('materiais_da_turma', team_id=turma.id) }}">Gerenciar materiais</a>
+    <a class="btn btn-secondary" style="display:inline-block; margin-top:14px;" href="{{ url_for('materiais_da_turma', team_id=turma.id) }}">Gerenciar materiais</a>
   </section>
 
   <section class="card" style="padding:24px; border-color:var(--error);">
     <h3>Arquivar turma</h3><p class="page-sub">A turma deixa de aceitar convites e os vínculos ativos são encerrados. O histórico será preservado.</p>
-    <form method="POST" action="{{ url_for('arquivar_turma', team_id=turma.id) }}" onsubmit="return confirm('Arquivar esta turma?');">
+    <form method="POST" action="{{ url_for('arquivar_turma', team_id=turma.id) }}" style="margin-top:14px;" onsubmit="return confirm('Arquivar esta turma?');">
       {{ formulario_acao.hidden_tag() }}<button class="btn btn-danger" type="submit">Arquivar turma</button>
     </form>
   </section>
   {% endif %}
 </div>
+{% endblock %}
+
+{% block scripts %}
+{{ super() }}
+<script src="{{ url_for('static', filename='js/team_invites.js') }}" defer></script>
 {% endblock %}

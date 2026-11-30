@@ -1,9 +1,11 @@
 import secrets
 import string
 from email_validator import validate_email, EmailNotValidError
+from sqlalchemy import func
 
 from app import db
 from app.models.team import Team, TeamMembership, TeamInvitation
+from app.models.student import Student
 from app.timeutils import agora_utc
 
 
@@ -109,14 +111,29 @@ class TeamService:
                 ).normalized.lower())
             except EmailNotValidError as erro:
                 raise ValueError(f"O e-mail '{raw_email.strip()}' não parece válido.") from erro
-        convites = []
+        added = pending = skipped = 0
         for email in dict.fromkeys(normalized):
+            student = Student.query.filter(func.lower(Student.email) == email).first()
+            if student is not None:
+                active_membership = TeamMembership.query.filter_by(
+                    team_id=team.id, student_id=student.id, left_at=None
+                ).first()
+                if active_membership:
+                    skipped += 1
+                    continue
+                db.session.add(TeamMembership(
+                    student_id=student.id, team_id=team.id, joined_at=agora_utc()
+                ))
+                invitation = TeamInvitation.query.filter_by(
+                    team_id=team.id, email=email
+                ).first()
+                if invitation is not None and invitation.cancelled_at is None:
+                    invitation.accepted_at = agora_utc()
+                added += 1
+                continue
             convite = TeamInvitation.query.filter_by(team_id=team.id, email=email).first()
             if convite is not None and convite.cancelled_at is None and convite.accepted_at is None:
-                continue
-            if TeamMembership.query.filter_by(
-                team_id=team.id, left_at=None
-            ).join(TeamMembership.student).filter_by(email=email).first():
+                skipped += 1
                 continue
             if convite is None:
                 convite = TeamInvitation(team_id=team.id, email=email, invited_by_id=professor_id)
@@ -125,9 +142,9 @@ class TeamService:
                 convite.cancelled_at = None
                 convite.accepted_at = None
                 convite.created_at = agora_utc()
-            convites.append(convite)
+            pending += 1
         db.session.commit()
-        return convites
+        return {"added": added, "pending": pending, "skipped": skipped}
 
     @staticmethod
     def aceitar_convite(convite, student):

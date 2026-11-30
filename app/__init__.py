@@ -108,6 +108,28 @@ def _upgrade_quiz_image_schema():
             )
     db.session.commit()
 
+
+def _upgrade_quiz_scope_schema():
+    """Adiciona o escopo de professor a quizzes em bancos já existentes."""
+    inspector = inspect(db.engine)
+    if "quiz" not in inspector.get_table_names():
+        return
+
+    columns = {column["name"] for column in inspector.get_columns("quiz")}
+    if "professor_id" not in columns:
+        db.session.execute(text(
+            "ALTER TABLE quiz ADD COLUMN professor_id INTEGER "
+            "REFERENCES professor(id)"
+        ))
+        db.session.commit()
+
+    indexes = {index["name"] for index in inspect(db.engine).get_indexes("quiz")}
+    if "ix_quiz_professor_id" not in indexes:
+        db.session.execute(text(
+            "CREATE INDEX ix_quiz_professor_id ON quiz (professor_id)"
+        ))
+        db.session.commit()
+
 _is_flask_db_command = "db" in sys.argv[1:]
 
 
@@ -204,6 +226,7 @@ if not _is_flask_db_command:
         _upgrade_physics_topic_schema()
         _upgrade_physics_resource_file_schema()
         _upgrade_quiz_image_schema()
+        _upgrade_quiz_scope_schema()
         _upgrade_video_watch_schema()
         _backfill_quiz_completions()
         _backfill_team_memberships()

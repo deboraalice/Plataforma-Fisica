@@ -58,7 +58,7 @@ from app.services.PhysicsResourceService import PhysicsResourceService, Resource
 from app.services.TeamService import TeamService
 from app.services.GoogleClassroomService import GoogleClassroomService, GoogleClassroomError
 from app.services.RankingService import RankingService
-from app.timeutils import agora_utc
+from app.timeutils import agora_utc, para_local
 
 
 @app.route("/")
@@ -203,14 +203,36 @@ def turmas():
         email=usuario.email.lower(), accepted_at=None, cancelled_at=None
     ).order_by(TeamInvitation.created_at.desc()).all()
     invitations = [i for i in invitations if i.team.archived_at is None]
-    notices = {
-        link.team_id: TeamAnnouncement.query.filter_by(team_id=link.team_id)
-        .order_by(TeamAnnouncement.created_at.desc()).all()
-        for link in memberships
-    }
     return render_template(
         "teams/student.html", memberships=memberships, invitations=invitations,
-        formulario_acao=TeamActionForm(), notices=notices,
+        formulario_acao=TeamActionForm(),
+    )
+
+
+@app.route("/turmas/<int:team_id>")
+@student_required
+def detalhe_turma_estudante(team_id):
+    turma = db.session.get(Team, team_id)
+    if turma is None or turma.archived_at is not None:
+        abort(404)
+    vinculo = TeamMembership.query.filter_by(
+        team_id=team_id, student_id=current_user.id, left_at=None
+    ).first()
+    if vinculo is None:
+        abort(404)
+    avisos = TeamAnnouncement.query.filter_by(team_id=team_id).order_by(
+        TeamAnnouncement.created_at.desc()
+    ).all()
+    materiais = PhysicsResource.query.filter(
+        PhysicsResource.is_active.is_(True),
+        or_(
+            PhysicsResource.teams.any(Team.id == team_id),
+            PhysicsResource.team_id == team_id,
+        ),
+    ).order_by(PhysicsResource.created_at.desc()).all()
+    return render_template(
+        "teams/student_detail.html", turma=turma, avisos=avisos,
+        materiais=materiais, formulario_acao=TeamActionForm(),
     )
 
 
@@ -265,12 +287,44 @@ def convidar_alunos_turma(team_id):
         raw = request.form.get("emails", "")
         emails = [value for line in raw.splitlines() for value in line.replace(";", ",").split(",")]
         try:
-            convites = TeamService.convidar_emails(turma, current_user.id, emails)
+            resultado = TeamService.convidar_emails(turma, current_user.id, emails)
         except ValueError as erro:
             flash(str(erro), "warning")
         else:
-            flash(f"{len(convites)} convite(s) criado(s). Estudantes precisam aceitar após entrar na plataforma.", "success")
+            partes = []
+            if resultado["added"]:
+                partes.append(f"{resultado['added']} estudante(s) cadastrado(s) adicionado(s) à turma")
+            if resultado["pending"]:
+                partes.append(f"{resultado['pending']} convite(s) pendente(s) registrado(s)")
+            if resultado["skipped"]:
+                partes.append(f"{resultado['skipped']} e-mail(s) já estava(m) vinculado(s) ou convidado(s)")
+            flash("; ".join(partes) if partes else "Nenhum e-mail foi informado.", "success")
     return redirect(url_for("detalhe_turma", team_id=turma.id))
+
+
+@app.route("/professor/turmas/<int:team_id>/sugestoes-estudantes")
+@professor_required
+def sugestoes_estudantes_turma(team_id):
+    turma = TeamService.buscar_do_professor(team_id, current_user.id)
+    if turma is None:
+        abort(404)
+    query = (request.args.get("q") or "").strip().lower()
+    if len(query) < 2:
+        return jsonify(suggestions=[])
+    active_ids = [row[0] for row in db.session.query(TeamMembership.student_id).filter_by(
+        team_id=turma.id, left_at=None
+    ).all()]
+    students = (
+        Student.query.filter(or_(
+            Student.email.ilike(f"%{query}%"),
+            Student.name.ilike(f"%{query}%"),
+        ))
+        .filter(~Student.id.in_(active_ids))
+        .order_by(Student.email)
+        .limit(8)
+        .all()
+    )
+    return jsonify(suggestions=[{"name": student.name, "email": student.email} for student in students])
 
 
 @app.route("/professor/turmas/<int:team_id>/avisos", methods=["POST"])
@@ -535,9 +589,9 @@ def confirmar_importacao_google(course_id):
                 team_id=turma.id,
             ))
             db.session.commit()
-            TeamService.convidar_emails(turma, current_user.id, valid_emails)
+            resultado = TeamService.convidar_emails(turma, current_user.id, valid_emails)
             flash(
-                f"Turma importada com {len(valid_emails)} convite(s) de estudante. Os estudantes precisam aceitar no FísicaFlow.",
+                f"Turma importada. {resultado['added']} estudante(s) já cadastrado(s) adicionado(s) e {resultado['pending']} convite(s) pendente(s) registrado(s).",
                 "success",
             )
             return redirect(url_for("detalhe_turma", team_id=turma.id))
@@ -1517,8 +1571,8 @@ def injetar_pontos():
     """Deixa a variável `pontos_total` disponível em todos os templates."""
     usuario = current_user._get_current_object() if current_user else None
     if isinstance(usuario, Student):
-        return {"pontos_total": PointsService.total(usuario.id)}
-    return {"pontos_total": 0}
+        return {"pontos_total": PointsService.total(usuario.id), "para_local": para_local}
+    return {"pontos_total": 0, "para_local": para_local}
 
 
 # ---------------------------------------------------------------------------
