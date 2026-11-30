@@ -1,91 +1,137 @@
 # FísicaFlow
 
-Plataforma web que une **organização de estudos** (metas, tarefas, progresso) a **simuladores interativos** e conteúdo de Física, para que o estudante aprenda experimentando e não só memorizando fórmulas.
+O FísicaFlow é uma plataforma gratuita de apoio ao estudo de Física. Ela reúne materiais, simuladores e ferramentas para organizar a rotina de estudos. A proposta é ajudar estudantes a relacionar os conceitos da disciplina com situações do dia a dia.
 
-> **Status:** em desenvolvimento (Projeto Integrador).
+> **Situação do projeto:** em desenvolvimento, como Projeto Integrador.
 
-## Sobre o projeto
+## Para quem é este projeto?
 
-Muitos estudantes do Ensino Médio têm dificuldade em ligar fórmulas e leis da Física a situações do dia a dia, e nem toda escola tem laboratório. Esta plataforma permite alterar variáveis (atrito, massa, força, velocidade) em simuladores no navegador e ver o efeito em tempo real, além de reunir conteúdo teórico, vídeos e ferramentas de planejamento em um só lugar.
+Este repositório é destinado a estudantes, docentes, pessoas desenvolvedoras e qualquer pessoa interessada em conhecer ou contribuir com o projeto. As instruções abaixo buscam explicar os passos sem exigir experiência prévia com Flask.
 
-A plataforma é **complementar** ao Google Sala de Aula: ela não gerencia turmas, entregas ou notas, e foca em conteúdo, simulação e acompanhamento do progresso.
+## O que você encontra na plataforma
+
+- **Materiais de Física:** tópicos com explicações, resumos, exemplos e recursos de apoio. Docentes podem cadastrar e editar conteúdos.
+- **Simulados:** questões de múltipla escolha com correção automática.
+- **Simuladores:** experiências interativas no navegador para explorar variáveis e observar seus efeitos.
+- **Organização dos estudos:** recursos de metas, tarefas, agenda e sessões de foco.
+- **Acompanhamento:** progresso e recursos de pontos, equipes e ranking.
+
+O FísicaFlow complementa o Google Sala de Aula. Ele não gerencia turmas, entregas ou notas escolares.
+
+## Acessibilidade e inclusão
+
+Queremos que as informações deste projeto sejam compreensíveis e que a plataforma possa ser usada pelo maior número possível de pessoas. Este README usa linguagem direta e apresenta os comandos por sistema operacional. Se encontrar uma barreira de acesso, uma instrução confusa ou um problema de acessibilidade na plataforma, abra uma issue neste repositório descrevendo o que aconteceu e, se puder, os passos para reproduzir o problema.
+
+Esta intenção não significa que todos os recursos já atendam a um padrão de acessibilidade. A acessibilidade da interface deve ser avaliada e aprimorada continuamente.
 
 ## Tecnologias
 
-| Camada | Tecnologia |
-|---|---|
-| Back-end | Python, Flask, SQLAlchemy |
-| Front-end | HTML5, CSS3, JavaScript, Canvas API |
-| Banco de dados | *(a confirmar: SQLite, MySQL ou PostgreSQL)* |
-| Autenticação | SUAP OAuth2; e-mail e senha com hash |
-| Versionamento e gestão | Git, GitHub e GitHub Projects (Kanban) |
+- **Servidor:** Python e Flask.
+- **Interface:** HTML, CSS, JavaScript e Canvas.
+- **Banco de dados:** SQLite por padrão; MySQL e PostgreSQL também podem ser configurados.
+- **Acesso:** integração OAuth2 com o SUAP.
 
-## Materiais de Física
+## Executar no seu computador
 
-Professores gerenciam os tópicos pela opção **Conteúdos**. Podem editar o resumo,
-o texto teórico e os exemplos, publicar videoaulas do YouTube (reproduzidas na
-própria página do tópico) e criar simulados de múltipla escolha com quatro
-alternativas e correção automática. O conteúdo publicado fica disponível a todos
-os alunos; o projeto não faz gestão de turmas, que permanece no Google Sala de Aula.
+### Antes de começar
 
-## Como executar
+Instale o Python e o Git. O projeto usa um ambiente virtual para manter as dependências isoladas de outros projetos Python. Os comandos abaixo usam `python`; em alguns sistemas, pode ser necessário usar `python3`.
+
+### 1. Obter os arquivos
+
+Se você já usa Git, clone o repositório e entre na pasta criada:
 
 ```bash
-# 1. Clonar o repositório
-git clone https://github.com/<usuario>/Plataforma-Fisica.git
+git clone <endereço deste repositório>
 cd Plataforma-Fisica
+```
 
-# 2. Criar e ativar o ambiente virtual
+O endereço pode ser copiado na página do repositório, no botão **Code**. Se não quiser usar Git, baixe o repositório como arquivo ZIP pela página e extraia os arquivos.
+
+### 2. Criar e ativar um ambiente virtual
+
+No Windows, pelo PowerShell:
+
+```powershell
 python -m venv venv
-source venv/bin/activate (CMD: .bat ou Powershell: .ps1)       # Linux/macOS
-venv\Scripts\activate           # Windows
-
-# 3. Instalar as dependências
-pip install -r requirements.txt
-
-# 5. Iniciar a aplicação
-flask --app run run --debug
+.\venv\Scripts\Activate.ps1
 ```
 
-A aplicação ficará disponível em `http://localhost:5000`.
+No Windows, pelo Prompt de Comando:
 
-### Variáveis de ambiente
-
-Copie `.env.example` para `.env` e preencha as credenciais da aplicação OAuth2
-cadastrada no SUAP. Não envie o arquivo `.env` ao GitHub.
-
-Cadastre no SUAP a URL de retorno da aplicação. Para desenvolvimento local, use
-`http://127.0.0.1:5000/login/suap/callback` ao abrir a aplicação por esse endereço.
-Se usar `localhost`, cadastre `http://localhost:5000/login/suap/callback` em vez disso.
-Em produção, cadastre a URL HTTPS do domínio publicado, mantendo o caminho
-`/login/suap/callback`. O endereço usado no login é montado com o host atual da
-aplicação; protocolo, host, porta e caminho precisam coincidir exatamente com o
-endereço cadastrado no SUAP. Nunca publique `SUAP_CLIENT_SECRET`.
-
-## Estrutura do projeto
-
+```bat
+python -m venv venv
+venv\Scripts\activate.bat
 ```
-Plataforma-Fisica/
-├── app/
-│   ├── models/        # Modelos do SQLAlchemy
-│   ├── services/      # Regras de negócio
-│   ├── routes/        # Rotas e controladores
-│   ├── templates/     # Páginas HTML
-│   └── static/        # CSS, JavaScript e imagens (inclui os simuladores)
-├── requirements.txt
-├── .env.example
-└── README.md
+
+No macOS ou Linux:
+
+```bash
+python3 -m venv venv
+source venv/bin/activate
+```
+
+Quando o ambiente estiver ativo, o nome `venv` costuma aparecer no início da linha do terminal.
+
+### 3. Instalar as dependências
+
+Com o ambiente virtual ativo, execute:
+
+```bash
+python -m pip install -r requirements.txt
+```
+
+### 4. Iniciar a aplicação
+
+```bash
+python -m flask --app run run --debug
+```
+
+Abra [http://127.0.0.1:5000](http://127.0.0.1:5000) no navegador. Para encerrar a aplicação, volte ao terminal e pressione `Ctrl+C`.
+
+## Configurar o acesso pelo SUAP
+
+O login pelo SUAP precisa de credenciais OAuth2. Elas não são necessárias para instalar as dependências, mas são necessárias para usar esse método de login.
+
+1. Crie um arquivo chamado `.env` na pasta principal do projeto. 
+2. Inclua as credenciais fornecidas ao registrar a aplicação OAuth2 no SUAP:
+
+   ```dotenv
+   SUAP_CLIENT_ID=seu_client_id
+   SUAP_CLIENT_SECRET=seu_client_secret
+   ```
+
+3. Cadastre no SUAP o endereço de retorno correspondente ao endereço usado no navegador:
+   - `http://127.0.0.1:5000/login/suap/callback`, ou
+   - `http://localhost:5000/login/suap/callback`.
+
+   Esses endereços são diferentes para o SUAP. Cadastre o que corresponde ao endereço usado. Em um ambiente publicado, configure o endereço HTTPS do site, mantendo o final `/login/suap/callback`.
+
+O aplicativo usa SQLite por padrão e cria `app.db` na pasta do projeto. Para configurar MySQL ou PostgreSQL, defina `CURRENT_DATABASE` e as variáveis `DB_USERNAME`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT` e `DB_NAME` no `.env`. Nunca compartilhe credenciais nem publique o arquivo `.env`.
+
+## Organização dos arquivos
+
+```text
+app/
+├── models/       # Estruturas dos dados
+├── services/     # Regras e operações da aplicação
+├── templates/    # Páginas apresentadas no navegador
+├── static/       # Estilos, scripts e imagens
+└── routes.py     # Endereços e páginas da aplicação
+run.py            # Inicialização da aplicação
+requirements.txt  # Dependências Python
+README.md         # Este guia
 ```
 
 ## Equipe
 
-**Discentes**
+**Estudantes**
 
 - Débora Alice de Oliveira Santos
 - Maria Helen Moreno de Araújo
 - Joanny Câmara Maranhão
 
-**Orientadores**
+**Orientação**
 
 - Bruna Raissa Gomes dos Santos Batista
 - Leo Moreira Silva
