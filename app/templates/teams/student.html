@@ -5,19 +5,21 @@
 {% block page_title %}Turmas{% endblock %}
 
 {% block content %}
-<div class="animate-fadeIn">
+<div class="animate-fadeIn student-teams-page">
   <div class="page-header"><div>
     <h2 class="page-title">Minhas turmas</h2>
-    <p class="page-sub">Você pode usar o FísicaFlow mesmo sem participar de uma turma.</p>
   </div></div>
 
   {% if invitations %}
-  <section aria-label="Convites pendentes" style="margin-bottom:24px;">
+  <section class="student-team-section" aria-label="Convites pendentes">
     <h3>Convites para você</h3>
-    <div class="task-list">
+    <div class="student-team-grid">
       {% for convite in invitations %}
-      <article class="card" style="padding:18px; display:flex; align-items:center; justify-content:space-between; gap:16px;">
-        <div><strong>{{ convite.team.nome }}</strong><p class="page-sub">Convite de {{ convite.team.professor.name }}</p></div>
+      <article class="student-team-invitation card">
+        <div class="student-team-card-heading">
+          <span class="student-team-icon">{{ icon('users', 22) }}</span>
+          <div><h4>{{ convite.team.nome }}</h4><p>Professor(a): {{ convite.team.professor.name }}</p></div>
+        </div>
         <form method="POST" action="{{ url_for('aceitar_convite_turma', invitation_id=convite.id) }}">
           {{ formulario_acao.hidden_tag() }}
           <button class="btn btn-primary" type="submit">Aceitar convite</button>
@@ -28,24 +30,24 @@
   </section>
   {% endif %}
 
-  <section aria-label="Turmas das quais você participa">
+  <section class="student-team-section" aria-label="Turmas das quais você participa">
     <h3>Turmas</h3>
     {% if memberships %}
-    <div class="task-list">
+    <div class="student-team-grid">
       {% for vinculo in memberships %}
-      <article class="card" style="padding:18px; display:flex; align-items:center; justify-content:space-between; gap:16px;">
-        <div style="flex:1"><strong>{{ vinculo.team.nome }}</strong><p class="page-sub">Professor(a): {{ vinculo.team.professor.name }}</p>
-          {% for aviso in notices.get(vinculo.team_id, []) %}<div class="hint hint-info" style="margin-top:12px"><strong>{{ aviso.title }}</strong><p style="white-space:pre-wrap">{{ aviso.body }}</p></div>{% endfor %}
+      <a class="student-team-card card" href="{{ url_for('detalhe_turma_estudante', team_id=vinculo.team.id) }}">
+        <div class="student-team-banner">
+          <div class="student-team-banner-copy">
+            <h4>{{ vinculo.team.nome }}</h4>
+            <p>Professor(a): {{ vinculo.team.professor.name }}</p>
+          </div>
+          <span class="student-team-open">{{ icon('chevron-right', 18) }}</span>
         </div>
-        <form method="POST" action="{{ url_for('sair_de_turma', team_id=vinculo.team.id) }}" onsubmit="return confirm('Sair desta turma? Seu histórico será preservado.');">
-          {{ formulario_acao.hidden_tag() }}
-          <button class="btn btn-soft" type="submit">Sair da turma</button>
-        </form>
-      </article>
+      </a>
       {% endfor %}
     </div>
     {% else %}
-    <div class="empty">{{ icon('users', 44) }}<h3>Você ainda não está em nenhuma turma</h3><p>Se um professor convidar você, o convite aparecerá aqui. Enquanto isso, você pode continuar usando os conteúdos abertos da plataforma.</p></div>
+    <div class="empty"><h3>Você ainda não está em nenhuma turma</h3><p>Quando um professor convidar você, o convite aparecerá aqui.</p></div>
     {% endif %}
   </section>
 </div>

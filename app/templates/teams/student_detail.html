@@ -1,0 +1,50 @@
+{% extends "layouts/app_base.html" %}
+{% from "components/macros.html" import icon %}
+
+{% block title %}{{ turma.nome }} - FísicaFlow{% endblock %}
+{% block page_title %}{{ turma.nome }}{% endblock %}
+
+{% block content %}
+<div class="animate-fadeIn student-classroom-page">
+  <a class="dash-link" href="{{ url_for('turmas') }}">{{ icon('chevron-left', 14) }} Voltar às turmas</a>
+  <header class="student-classroom-header card">
+    <div class="student-team-icon">{{ icon('users', 24) }}</div>
+    <div><p class="page-sub">Turma</p><h2 class="page-title">{{ turma.nome }}</h2><p class="page-sub">Professor(a): {{ turma.professor.name }}</p></div>
+  </header>
+
+  <section class="student-classroom-section">
+    <div class="student-classroom-section-heading"><span>{{ icon('info', 18) }}</span><div><h3>Avisos</h3><p class="page-sub">Informações compartilhadas pelo professor.</p></div></div>
+    {% if avisos %}
+    <div class="student-classroom-list">
+      {% for aviso in avisos %}
+      <article class="student-classroom-item card">
+        <div class="student-classroom-item-meta">{{ icon('info', 15) }} <time datetime="{{ aviso.created_at.isoformat() }}">{{ para_local(aviso.created_at).strftime('%d/%m/%Y às %H:%M') }}</time></div>
+        <h4>{{ aviso.title }}</h4>
+        <p class="student-classroom-message">{{ aviso.body }}</p>
+      </article>
+      {% endfor %}
+    </div>
+    {% else %}<div class="student-classroom-empty">{{ icon('info', 20) }}<p>Ainda não há avisos nesta turma.</p></div>{% endif %}
+  </section>
+
+  <section class="student-classroom-section">
+    <div class="student-classroom-section-heading"><span>{{ icon('clipboard-list', 18) }}</span><div><h3>Materiais</h3><p class="page-sub">Conteúdos complementares para esta turma.</p></div></div>
+    {% if materiais %}
+    <div class="student-classroom-list">
+      {% for material in materiais %}
+      <article class="student-classroom-item card">
+        <p class="student-classroom-item-meta">{{ material.topic.unit.name }} · {{ material.topic.title }}</p>
+        <h4>{{ material.title }}</h4>
+        {% if material.description %}<p class="page-sub">{{ material.description }}</p>{% endif %}
+        {% if material.youtube_video_id %}
+        <a class="btn btn-soft" href="{{ material.url }}" target="_blank" rel="noopener noreferrer">{{ icon('play', 16) }} Assistir ao vídeo</a>
+        {% else %}
+        <a class="btn btn-soft" href="{{ material.url }}" target="_blank" rel="noopener noreferrer">{{ icon('chevron-right', 16) }} Abrir material</a>
+        {% endif %}
+      </article>
+      {% endfor %}
+    </div>
+    {% else %}<div class="student-classroom-empty">{{ icon('clipboard-list', 20) }}<p>Ainda não há materiais nesta turma.</p></div>{% endif %}
+  </section>
+</div>
+{% endblock %}
