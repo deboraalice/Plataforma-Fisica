@@ -3,3 +3,10 @@ __pycache__/
 .env
 *.pyc
 instance/
+
+# Bancos de dados locais e arquivos auxiliares
+*.db
+*.sqlite
+*.sqlite3
+*.db-journal
+*.sqlite-journal
