@@ -1,0 +1,33 @@
+{% extends "layouts/app_base.html" %}
+{% from "components/macros.html" import icon %}
+
+{% block title %}Revisar importação - FísicaFlow{% endblock %}
+{% block page_title %}Revisar turma{% endblock %}
+
+{% block content %}
+<div class="animate-fadeIn">
+  <a class="dash-link" href="{{ url_for('importar_turmas_google') }}">{{ icon('chevron-left', 14) }} Voltar à lista de turmas</a>
+  <section class="card" style="padding:24px; margin:14px 0 24px;">
+    <h2 class="page-title">{{ course.name }}{% if course.section %} · {{ course.section }}{% endif %}</h2>
+    {% if course.description %}<p class="page-sub">{{ course.description }}</p>{% endif %}
+    <p class="page-sub">{{ roster|length }} estudante(s) na lista do Google Sala de Aula. Após confirmar, a turma será criada no FísicaFlow e convites serão registrados para os e-mails disponíveis.</p>
+    <form method="POST">
+      {{ formulario_acao.hidden_tag() }}
+      <button class="btn btn-primary" type="submit">Confirmar importação</button>
+      <a class="btn btn-soft" href="{{ url_for('importar_turmas_google') }}">Cancelar</a>
+    </form>
+  </section>
+  <section>
+    <h3>Estudantes que serão convidados ({{ valid_emails|length }})</h3>
+    {% if roster %}<div class="task-list">
+      {% for student in roster %}
+      {% set profile = student.get('profile', {}) %}
+      <article class="card" style="padding:14px;">
+        <strong>{{ profile.get('name', {}).get('fullName', 'Estudante') }}</strong>
+        <div class="page-sub">{{ profile.get('emailAddress') or 'E-mail não disponível' }}</div>
+      </article>
+      {% endfor %}
+    </div>{% else %}<p class="page-sub">Esta turma não tem estudantes cadastrados no Google.</p>{% endif %}
+  </section>
+</div>
+{% endblock %}

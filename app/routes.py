@@ -3,6 +3,7 @@ from io import BytesIO
 from math import ceil
 from pathlib import Path
 from secrets import token_hex, token_urlsafe
+import requests
 from flask import (
     abort,
     current_app,
@@ -18,6 +19,7 @@ from flask import (
 )
 from flask_login import login_user, logout_user, login_required, current_user
 from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy import or_
 from app import app, db
 from app.forms.login_form import LoginForm
 from app.forms.student_form import RegistrationForm
@@ -31,10 +33,13 @@ from app.forms.physics_form import (
     QuizForm,
     QuizQuestionForm,
 )
+from app.forms.team_form import TeamForm, TeamResourceForm, ActionForm as TeamActionForm
 from app.decorators import api_student_required, professor_required, student_required
 from app.models.task import Task
 from app.models.schedule_item import ScheduleItem
 from app.models.student import Student
+from app.models.team import Team, TeamMembership, TeamInvitation, TeamAnnouncement
+from app.models.google_classroom import GoogleClassroomConnection, GoogleCourseImport
 from app.models.pomodoro_session import PomodoroSession
 from app.models.physics import Quiz, QuizAnswer, QuizAttempt, QuizCompletion, QuizOption, QuizQuestion, PhysicsTopic, PhysicsResource, VideoWatch
 from app.models.point_transaction import PointTransaction
@@ -50,6 +55,8 @@ from app.services.DashboardService import DashboardService, FUSO
 from app.services.QuizService import QuizService, QuizError
 from app.services.PhysicsService import PhysicsService
 from app.services.PhysicsResourceService import PhysicsResourceService, ResourceError
+from app.services.TeamService import TeamService
+from app.services.GoogleClassroomService import GoogleClassroomService, GoogleClassroomError
 from app.services.RankingService import RankingService
 from app.timeutils import agora_utc
 
@@ -183,6 +190,363 @@ def cadastrar_student():
     return render_template("student/signin.html", formulario=formulario)
 
 
+@app.route("/turmas")
+@login_required
+def turmas():
+    usuario = current_user._get_current_object()
+    if not isinstance(usuario, Student):
+        return redirect(url_for("turmas_professor"))
+    memberships = TeamMembership.query.filter_by(
+        student_id=usuario.id, left_at=None
+    ).order_by(TeamMembership.id.desc()).all()
+    invitations = TeamInvitation.query.filter_by(
+        email=usuario.email.lower(), accepted_at=None, cancelled_at=None
+    ).order_by(TeamInvitation.created_at.desc()).all()
+    invitations = [i for i in invitations if i.team.archived_at is None]
+    notices = {
+        link.team_id: TeamAnnouncement.query.filter_by(team_id=link.team_id)
+        .order_by(TeamAnnouncement.created_at.desc()).all()
+        for link in memberships
+    }
+    return render_template(
+        "teams/student.html", memberships=memberships, invitations=invitations,
+        formulario_acao=TeamActionForm(), notices=notices,
+    )
+
+
+@app.route("/professor/turmas", methods=["GET", "POST"])
+@professor_required
+def turmas_professor():
+    from app.models.professor import Professor
+    formulario = TeamForm()
+    if formulario.validate_on_submit():
+        TeamService.criar(current_user.id, formulario.nome.data)
+        flash("Turma criada.", "success")
+        return redirect(url_for("turmas_professor"))
+    turmas_do_professor = TeamService.listar_do_professor(current_user.id)
+    return render_template(
+        "teams/index.html", turmas=turmas_do_professor, formulario=formulario,
+        google_connected=GoogleClassroomConnection.query.filter_by(
+            professor_id=current_user.id
+        ).first() is not None,
+    )
+
+
+@app.route("/professor/turmas/<int:team_id>")
+@professor_required
+def detalhe_turma(team_id):
+    turma = TeamService.buscar_do_professor(team_id, current_user.id)
+    if turma is None:
+        abort(404)
+    vinculos = TeamMembership.query.filter_by(team_id=turma.id, left_at=None).all()
+    alunos = [v.student for v in vinculos]
+    vinculo_por_aluno = {v.student_id: v for v in vinculos}
+    convites = TeamInvitation.query.filter_by(
+        team_id=turma.id, accepted_at=None, cancelled_at=None
+    ).order_by(TeamInvitation.created_at.desc()).all()
+    avisos = TeamAnnouncement.query.filter_by(team_id=turma.id).order_by(
+        TeamAnnouncement.created_at.desc()
+    ).all()
+    return render_template(
+        "teams/detail.html", turma=turma, alunos=alunos,
+        vinculo_por_aluno=vinculo_por_aluno, convites=convites,
+        avisos=avisos, formulario=TeamForm(obj=turma), formulario_acao=TeamActionForm(),
+    )
+
+
+@app.route("/professor/turmas/<int:team_id>/convidar", methods=["POST"])
+@professor_required
+def convidar_alunos_turma(team_id):
+    turma = TeamService.buscar_do_professor(team_id, current_user.id)
+    formulario = TeamActionForm()
+    if turma is None:
+        abort(404)
+    if formulario.validate_on_submit():
+        raw = request.form.get("emails", "")
+        emails = [value for line in raw.splitlines() for value in line.replace(";", ",").split(",")]
+        try:
+            convites = TeamService.convidar_emails(turma, current_user.id, emails)
+        except ValueError as erro:
+            flash(str(erro), "warning")
+        else:
+            flash(f"{len(convites)} convite(s) criado(s). Estudantes precisam aceitar após entrar na plataforma.", "success")
+    return redirect(url_for("detalhe_turma", team_id=turma.id))
+
+
+@app.route("/professor/turmas/<int:team_id>/avisos", methods=["POST"])
+@professor_required
+def publicar_aviso_turma(team_id):
+    turma = TeamService.buscar_do_professor(team_id, current_user.id)
+    if turma is None or turma.archived_at is not None:
+        abort(404)
+    formulario = TeamActionForm()
+    title = (request.form.get("title") or "").strip()
+    body = (request.form.get("body") or "").strip()
+    if formulario.validate_on_submit():
+        if not title or len(title) > 160 or not body or len(body) > 5000:
+            flash("Informe um título (até 160 caracteres) e um aviso (até 5.000 caracteres).", "warning")
+        else:
+            db.session.add(TeamAnnouncement(
+                team_id=turma.id, professor_id=current_user.id, title=title, body=body
+            ))
+            db.session.commit()
+            flash("Aviso publicado para esta turma.", "success")
+    return redirect(url_for("detalhe_turma", team_id=turma.id))
+
+
+@app.route("/turmas/convites/<int:invitation_id>/aceitar", methods=["POST"])
+@student_required
+def aceitar_convite_turma(invitation_id):
+    convite = TeamInvitation.query.filter_by(
+        id=invitation_id, email=current_user.email.lower()
+    ).first_or_404()
+    formulario = TeamActionForm()
+    if formulario.validate_on_submit():
+        try:
+            TeamService.aceitar_convite(convite, current_user)
+        except ValueError as erro:
+            flash(str(erro), "warning")
+        else:
+            flash(f"Você entrou na turma {convite.team.nome}.", "success")
+    return redirect(url_for("turmas"))
+
+
+@app.route("/turmas/<int:team_id>/sair", methods=["POST"])
+@student_required
+def sair_de_turma(team_id):
+    formulario = TeamActionForm()
+    if formulario.validate_on_submit():
+        turma = db.session.get(Team, team_id)
+        if turma and TeamService.remover_aluno(turma, current_user):
+            flash("Você saiu da turma. O histórico foi preservado.", "success")
+    return redirect(url_for("turmas"))
+
+
+@app.route("/professor/turmas/<int:team_id>/alunos/<int:student_id>/remover", methods=["POST"])
+@professor_required
+def remover_aluno_turma(team_id, student_id):
+    turma = TeamService.buscar_do_professor(team_id, current_user.id)
+    aluno = db.session.get(Student, student_id)
+    formulario = TeamActionForm()
+    if turma is None or aluno is None:
+        abort(404)
+    if formulario.validate_on_submit() and TeamService.remover_aluno(turma, aluno):
+        flash("Estudante removido da turma. O histórico foi preservado.", "success")
+    return redirect(url_for("detalhe_turma", team_id=team_id))
+
+
+@app.route("/professor/turmas/<int:team_id>/arquivar", methods=["POST"])
+@professor_required
+def arquivar_turma(team_id):
+    turma = TeamService.buscar_do_professor(team_id, current_user.id)
+    if turma is None:
+        abort(404)
+    if TeamActionForm().validate_on_submit():
+        TeamService.arquivar(turma)
+        flash("Turma arquivada; o histórico foi preservado.", "success")
+    return redirect(url_for("turmas_professor"))
+
+
+@app.route("/professor/turmas/<int:team_id>/materiais", methods=["GET", "POST"])
+@professor_required
+def materiais_da_turma(team_id):
+    turma = TeamService.buscar_do_professor(team_id, current_user.id)
+    if turma is None or turma.archived_at is not None:
+        abort(404)
+    formulario = TeamResourceForm()
+    topicos = PhysicsService.listar_topicos()
+    formulario.topic_id.choices = [(0, "Selecione um tópico")] + [
+        (item["topico"].id, item["topico"].title) for item in topicos
+    ]
+    materiais = PhysicsResource.query.filter(
+        PhysicsResource.teams.any(Team.id == turma.id),
+        PhysicsResource.professor_id == current_user.id,
+    ).order_by(PhysicsResource.created_at.desc()).all()
+    if formulario.validate_on_submit():
+        try:
+            PhysicsResourceService.salvar_publico(
+                topic_id=formulario.topic_id.data,
+                title=formulario.title.data,
+                description=formulario.description.data,
+                url=formulario.url.data,
+                professor_id=current_user.id,
+                team_ids=[turma.id],
+            )
+        except ResourceError as erro:
+            formulario.url.errors.append(str(erro))
+        else:
+            flash("Material disponibilizado para a turma.", "success")
+            return redirect(url_for("materiais_da_turma", team_id=turma.id))
+    return render_template(
+        "teams/materials.html", turma=turma, formulario=formulario,
+        materiais=materiais, material_em_edicao=None,
+        formulario_acao=TeamActionForm(),
+    )
+
+
+@app.route("/professor/turmas/<int:team_id>/materiais/<int:resource_id>/editar", methods=["GET", "POST"])
+@professor_required
+def editar_material_turma(team_id, resource_id):
+    turma = TeamService.buscar_do_professor(team_id, current_user.id)
+    material = db.session.get(PhysicsResource, resource_id)
+    if (turma is None or material is None or material.professor_id != current_user.id
+            or (turma not in material.teams and material.team_id != turma.id)):
+        abort(404)
+    formulario = TeamResourceForm(obj=material)
+    formulario.topic_id.choices = [
+        (item["topico"].id, item["topico"].title) for item in PhysicsService.listar_topicos()
+    ]
+    materiais = PhysicsResource.query.filter(
+        PhysicsResource.teams.any(Team.id == turma.id),
+        PhysicsResource.professor_id == current_user.id,
+    ).order_by(PhysicsResource.created_at.desc()).all()
+    if formulario.validate_on_submit():
+        try:
+            PhysicsResourceService.salvar_publico(
+                topic_id=formulario.topic_id.data, title=formulario.title.data,
+                description=formulario.description.data, url=formulario.url.data,
+                resource=material, professor_id=current_user.id,
+                team_ids=([item.id for item in material.teams] or [turma.id]),
+            )
+        except ResourceError as erro:
+            formulario.url.errors.append(str(erro))
+        else:
+            flash("Material atualizado.", "success")
+            return redirect(url_for("materiais_da_turma", team_id=turma.id))
+    return render_template(
+        "teams/materials.html", turma=turma, formulario=formulario,
+        materiais=materiais, material_em_edicao=material,
+        formulario_acao=TeamActionForm(),
+    )
+
+
+@app.route("/professor/turmas/<int:team_id>/materiais/<int:resource_id>/remover", methods=["POST"])
+@professor_required
+def remover_material_turma(team_id, resource_id):
+    turma = TeamService.buscar_do_professor(team_id, current_user.id)
+    material = db.session.get(PhysicsResource, resource_id)
+    if (turma is None or material is None or material.professor_id != current_user.id
+            or (turma not in material.teams and material.team_id != turma.id)):
+        abort(404)
+    if TeamActionForm().validate_on_submit():
+        PhysicsResourceService.remover_da_turma(material, turma)
+        flash("Material removido.", "success")
+    return redirect(url_for("materiais_da_turma", team_id=turma.id))
+
+
+@app.route("/professor/google-classroom/conectar")
+@professor_required
+def conectar_google_classroom():
+    state = token_urlsafe(32)
+    session["google_classroom_state"] = state
+    try:
+        authorization_url = GoogleClassroomService.authorization_url(
+            url_for("google_classroom_callback", _external=True), state
+        )
+    except GoogleClassroomError as erro:
+        flash(str(erro), "warning")
+        return redirect(url_for("turmas_professor"))
+    return redirect(authorization_url)
+
+
+@app.route("/professor/google-classroom/callback")
+@professor_required
+def google_classroom_callback():
+    expected_state = session.pop("google_classroom_state", None)
+    if not expected_state or expected_state != request.args.get("state"):
+        flash("A conexão com o Google expirou ou não corresponde à solicitação. Tente novamente.", "warning")
+        return redirect(url_for("turmas_professor"))
+    if request.args.get("error"):
+        flash("A conexão com o Google Sala de Aula foi cancelada.", "info")
+        return redirect(url_for("turmas_professor"))
+    code = request.args.get("code")
+    if not code:
+        flash("O Google não retornou a autorização. Tente conectar novamente.", "warning")
+        return redirect(url_for("turmas_professor"))
+    try:
+        GoogleClassroomService.conectar(
+            current_user.id, code, url_for("google_classroom_callback", _external=True)
+        )
+    except (GoogleClassroomError, requests.RequestException) as erro:
+        flash(str(erro) or "Não foi possível conectar ao Google.", "warning")
+        return redirect(url_for("turmas_professor"))
+    flash("Conta Google conectada. Escolha uma turma para importar.", "success")
+    return redirect(url_for("importar_turmas_google"))
+
+
+@app.route("/professor/google-classroom/importar")
+@professor_required
+def importar_turmas_google():
+    connection = GoogleClassroomConnection.query.filter_by(professor_id=current_user.id).first()
+    if connection is None:
+        flash("Conecte sua conta Google para listar as turmas.", "info")
+        return redirect(url_for("turmas_professor"))
+    try:
+        courses = GoogleClassroomService.listar_turmas(connection)
+    except GoogleClassroomError as erro:
+        flash(str(erro), "warning")
+        return redirect(url_for("turmas_professor"))
+    imported = {
+        item.google_course_id: item
+        for item in GoogleCourseImport.query.filter_by(professor_id=current_user.id).all()
+    }
+    return render_template("teams/google_courses.html", courses=courses, imported=imported)
+
+
+@app.route("/professor/google-classroom/importar/<course_id>", methods=["GET", "POST"])
+@professor_required
+def confirmar_importacao_google(course_id):
+    connection = GoogleClassroomConnection.query.filter_by(professor_id=current_user.id).first_or_404()
+    try:
+        course = GoogleClassroomService.buscar_turma(connection, course_id)
+        roster = GoogleClassroomService.listar_estudantes(connection, course_id)
+    except GoogleClassroomError as erro:
+        flash(str(erro), "warning")
+        return redirect(url_for("importar_turmas_google"))
+
+    valid_emails = []
+    from email_validator import validate_email, EmailNotValidError
+    for student in roster:
+        email = (student.get("profile", {}).get("emailAddress") or "").strip()
+        if not email:
+            continue
+        try:
+            valid_emails.append(validate_email(email, check_deliverability=False).normalized.lower())
+        except EmailNotValidError:
+            continue
+
+    if request.method == "POST":
+        formulario = TeamActionForm()
+        if formulario.validate_on_submit():
+            existing = GoogleCourseImport.query.filter_by(
+                professor_id=current_user.id, google_course_id=course_id
+            ).first()
+            if existing is not None:
+                flash("Esta turma do Google já foi importada.", "info")
+                return redirect(url_for("detalhe_turma", team_id=existing.team_id))
+            course_name = " ".join(
+                part for part in (course.get("name", "Turma importada"), course.get("section", ""))
+                if part
+            )[:128]
+            turma = TeamService.criar(current_user.id, course_name)
+            db.session.add(GoogleCourseImport(
+                professor_id=current_user.id,
+                google_course_id=course_id,
+                team_id=turma.id,
+            ))
+            db.session.commit()
+            TeamService.convidar_emails(turma, current_user.id, valid_emails)
+            flash(
+                f"Turma importada com {len(valid_emails)} convite(s) de estudante. Os estudantes precisam aceitar no FísicaFlow.",
+                "success",
+            )
+            return redirect(url_for("detalhe_turma", team_id=turma.id))
+    return render_template(
+        "teams/google_course_preview.html", course=course, roster=roster,
+        valid_emails=set(valid_emails), formulario_acao=TeamActionForm(),
+    )
+
+
 # ---------------------------------------------------------------------------
 # Física: catálogo de tópicos e conteúdo teórico para alunos e professores
 # ---------------------------------------------------------------------------
@@ -211,9 +575,23 @@ def topico_fisica(slug):
     if topico is None:
         flash("Tópico não encontrado.", "warning")
         return redirect(url_for("fisica"))
-    recursos = PhysicsResourceService.recursos_publicos(topico.id)
+    recursos = PhysicsResourceService.recursos_publicos(
+        topico.id, student_id if isinstance(usuario, Student) else None
+    )
+    simulados_query = Quiz.query.filter_by(topic_id=topico.id, is_active=True)
+    if isinstance(usuario, Student):
+        student_team_ids = db.session.query(TeamMembership.team_id).filter_by(
+            student_id=usuario.id, left_at=None
+        )
+        simulados_query = simulados_query.filter(
+            or_(~Quiz.teams.any(), Quiz.teams.any(Team.id.in_(student_team_ids)))
+        )
+    elif getattr(usuario, "get_id", lambda: "")().startswith("professor:"):
+        simulados_query = simulados_query.filter(
+            or_(Quiz.professor_id.is_(None), Quiz.professor_id == usuario.id)
+        )
     simulados = (
-        Quiz.query.filter_by(topic_id=topico.id, is_active=True)
+        simulados_query
         .filter(Quiz.questions.any())
         .order_by(Quiz.id.desc())
         .all()
@@ -232,12 +610,36 @@ def topico_fisica(slug):
     )
 
 
+def _pode_ver_material(material, usuario):
+    if material.team_id is None and not material.teams:
+        return True
+    if getattr(usuario, "get_id", lambda: "")().startswith("professor:"):
+        return material.professor_id == usuario.id
+    if isinstance(usuario, Student):
+        memberships = TeamMembership.query.filter_by(student_id=usuario.id, left_at=None).all()
+        allowed_ids = {membership.team_id for membership in memberships}
+        return material.team_id in allowed_ids or any(team.id in allowed_ids for team in material.teams)
+    return False
+
+
+def _pode_ver_simulado(simulado, usuario):
+    if not simulado.teams:
+        return True
+    if getattr(usuario, "get_id", lambda: "")().startswith("professor:"):
+        return simulado.professor_id == usuario.id
+    if isinstance(usuario, Student):
+        team_ids = {m.team_id for m in TeamMembership.query.filter_by(student_id=usuario.id, left_at=None)}
+        return any(team.id in team_ids for team in simulado.teams)
+    return False
+
+
 @app.route("/api/fisica/videos/<int:resource_id>/progresso", methods=["POST"])
 @api_student_required
 def progresso_video_fisica(resource_id):
     """Conta apenas reprodução contínua plausível e premia uma vez por aluno/vídeo."""
     resource = db.session.get(PhysicsResource, resource_id)
-    if resource is None or not resource.is_active or not resource.youtube_video_id:
+    if (resource is None or not resource.is_active or not resource.youtube_video_id
+            or not _pode_ver_material(resource, current_user)):
         return jsonify(ok=False, error="Vídeo não encontrado."), 404
     data = request.get_json(silent=True) or {}
     try:
@@ -334,7 +736,7 @@ def _pagina_materiais_publicos(topico, formulario, material_em_edicao=None):
         formulario=formulario,
         material_em_edicao=material_em_edicao,
         formulario_acao=ActionForm(),
-        materiais=PhysicsResourceService.listar_para_gerencia(topico.id),
+        materiais=PhysicsResourceService.listar_para_gerencia(topico.id, current_user.id),
     )
 
 
@@ -404,6 +806,7 @@ def arquivo_material_fisica(resource_id):
     if (
         material is None
         or not material.is_active
+        or not _pode_ver_material(material, current_user)
         or not material.file_mime_type
         or material.file_data is None
     ):
@@ -451,8 +854,16 @@ def gerenciar_materiais_fisica(topic_id, resource_id):
     )
     if resource_id is not None and material is None:
         abort(404)
+    if material is not None and material.professor_id not in (None, current_user.id):
+        abort(404)
 
     formulario = PhysicsResourceForm(obj=material)
+    equipes_ativas = [t for t in TeamService.listar_do_professor(current_user.id) if t.archived_at is None]
+    formulario.team_ids.choices = [(t.id, t.nome) for t in equipes_ativas]
+    if material is not None and request.method == "GET":
+        formulario.team_ids.data = [t.id for t in material.teams]
+        if not formulario.team_ids.data and material.team_id:
+            formulario.team_ids.data = [material.team_id]
     if formulario.validate_on_submit():
         try:
             PhysicsResourceService.salvar_publico(
@@ -462,6 +873,8 @@ def gerenciar_materiais_fisica(topic_id, resource_id):
                 url=formulario.url.data,
                 arquivo=formulario.arquivo.data,
                 resource=material,
+                professor_id=current_user.id,
+                team_ids=formulario.team_ids.data,
             )
         except ResourceError as erro:
             if formulario.arquivo.data and formulario.arquivo.data.filename:
@@ -469,7 +882,10 @@ def gerenciar_materiais_fisica(topic_id, resource_id):
             else:
                 formulario.url.errors.append(str(erro))
         else:
-            flash("Material publicado para todos os alunos.", "success")
+            flash(
+                "Material publicado para as turmas selecionadas." if formulario.team_ids.data
+                else "Material publicado para todos os estudantes.", "success"
+            )
             return redirect(
                 url_for("gerenciar_materiais_fisica", topic_id=topico.id)
             )
@@ -488,6 +904,8 @@ def remover_material_fisica(topic_id, resource_id):
     formulario = ActionForm()
     if topico is None or material is None:
         abort(404)
+    if material.professor_id not in (None, current_user.id):
+        abort(404)
     if formulario.validate_on_submit():
         PhysicsResourceService.remover_material(material)
         flash("Material removido da aba de Física.", "success")
@@ -501,12 +919,16 @@ def gerenciar_simulados_fisica(topic_id):
     if topico is None:
         abort(404)
     formulario = QuizForm()
+    equipes_ativas = [t for t in TeamService.listar_do_professor(current_user.id) if t.archived_at is None]
+    formulario.team_ids.choices = [(t.id, t.nome) for t in equipes_ativas]
     if formulario.validate_on_submit():
         simulado = Quiz(
             topic_id=topico.id,
             title=formulario.title.data.strip(),
             points_per_correct=formulario.points_per_correct.data,
             is_active=formulario.is_active.data,
+            professor_id=current_user.id,
+            teams=[t for t in equipes_ativas if t.id in formulario.team_ids.data],
         )
         db.session.add(simulado)
         db.session.commit()
@@ -514,6 +936,7 @@ def gerenciar_simulados_fisica(topic_id):
         return redirect(url_for("editar_simulado_fisica", quiz_id=simulado.id))
 
     simulados = Quiz.query.filter_by(topic_id=topico.id).order_by(Quiz.id.desc()).all()
+    simulados = [q for q in simulados if q.professor_id in (None, current_user.id)]
     return render_template(
         "physics/quizzes.html",
         topico=topico,
@@ -526,13 +949,22 @@ def gerenciar_simulados_fisica(topic_id):
 @professor_required
 def editar_simulado_fisica(quiz_id):
     simulado = db.session.get(Quiz, quiz_id)
-    if simulado is None:
+    if simulado is None or simulado.professor_id not in (None, current_user.id):
         abort(404)
     formulario = QuizForm(obj=simulado)
+    equipes_ativas = [t for t in TeamService.listar_do_professor(current_user.id) if t.archived_at is None]
+    formulario.team_ids.choices = [(t.id, t.nome) for t in equipes_ativas]
+    if request.method == "GET":
+        formulario.team_ids.data = [t.id for t in simulado.teams]
     if formulario.validate_on_submit():
         simulado.title = formulario.title.data.strip()
         simulado.points_per_correct = formulario.points_per_correct.data
         simulado.is_active = formulario.is_active.data
+        selected = set(formulario.team_ids.data)
+        if selected - {t.id for t in equipes_ativas}:
+            abort(400)
+        simulado.professor_id = current_user.id
+        simulado.teams = [t for t in equipes_ativas if t.id in selected]
         db.session.commit()
         flash("Configurações do simulado salvas.", "success")
         return redirect(url_for("editar_simulado_fisica", quiz_id=simulado.id))
@@ -558,7 +990,7 @@ def editar_simulado_fisica(quiz_id):
 @professor_required
 def editar_questao_simulado(quiz_id, question_id):
     simulado = db.session.get(Quiz, quiz_id)
-    if simulado is None:
+    if simulado is None or simulado.professor_id not in (None, current_user.id):
         abort(404)
     questao = (
         db.session.get(QuizQuestion, question_id)
@@ -727,6 +1159,8 @@ def editar_questao_simulado(quiz_id, question_id):
 @student_required
 def responder_simulado(quiz_id):
     simulado = Quiz.query.filter_by(id=quiz_id, is_active=True).first_or_404()
+    if not _pode_ver_simulado(simulado, current_user):
+        abort(404)
     conclusao = QuizCompletion.query.filter_by(student_id=current_user.id, quiz_id=simulado.id).first()
     if conclusao:
         tentativa = db.session.get(QuizAttempt, conclusao.attempt_id)
@@ -1212,7 +1646,7 @@ def api_cancelar_pomodoro(sessao_id):
 @api_student_required
 def api_obter_quiz(quiz_id):
     quiz = Quiz.query.filter_by(id=quiz_id, is_active=True).first()
-    if quiz is None:
+    if quiz is None or not _pode_ver_simulado(quiz, current_user):
         return jsonify(ok=False, error="Quiz não encontrado."), 404
 
     questoes = QuizQuestion.query.filter_by(quiz_id=quiz.id).order_by(QuizQuestion.position).all()

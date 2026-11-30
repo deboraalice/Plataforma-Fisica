@@ -1,6 +1,7 @@
 from .student import Student
 from .professor import Professor
-from .team import Team, TeamMembership
+from .team import Team, TeamMembership, TeamInvitation, TeamAnnouncement
+from .google_classroom import GoogleClassroomConnection, GoogleCourseImport
 from .physics import (
     PhysicsUnit,
     PhysicsTopic,

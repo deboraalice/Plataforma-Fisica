@@ -109,6 +109,12 @@ O login pelo SUAP precisa de credenciais OAuth2. Elas não são necessárias par
 
 O arquivo `.env.example` reflete a configuração PostgreSQL usada atualmente no projeto. Para SQLite, defina `CURRENT_DATABASE=sqlite`; nesse modo, o aplicativo cria `app.db` na pasta do projeto e não precisa das variáveis de conexão. Para PostgreSQL ou MySQL, preencha `DB_USERNAME`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT` e `DB_NAME`. Nunca compartilhe credenciais nem publique o arquivo `.env`; o `.env.example` contém apenas campos de exemplo.
 
+### Importar turmas do Google Sala de Aula
+
+Para habilitar a importação, registre um cliente OAuth 2.0 no Google Cloud, ative a Google Classroom API e configure a URL de retorno da aplicação. Em desenvolvimento local, use `http://127.0.0.1:5000/professor/google-classroom/callback` (ou o mesmo endereço com `localhost`, se esse for o host usado no navegador). Coloque o ID e o segredo do cliente no `.env` como `GOOGLE_CLASSROOM_CLIENT_ID` e `GOOGLE_CLASSROOM_CLIENT_SECRET`. Gere também uma chave de criptografia e defina `GOOGLE_TOKEN_ENCRYPTION_KEY`, conforme a instrução no `.env.example`.
+
+O professor conecta a conta Google, escolhe uma turma ativa e revisa a lista de estudantes antes de confirmar. A importação cria a turma no FísicaFlow e registra convites para os endereços de e-mail disponíveis. Cada estudante precisa aceitar o convite na opção **Turmas**. A integração consulta apenas turmas e listas de estudantes; não importa atividades nem notas.
+
 ## Organização dos arquivos
 
 ```text

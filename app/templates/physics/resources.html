@@ -14,6 +14,7 @@
       {{ formulario.hidden_tag() }}
       {{ field(formulario.title, 'clipboard-list', placeholder='Ex.: Aula sobre as leis de Newton') }}
       {{ field(formulario.description, 'info', placeholder='Descrição opcional para os alunos') }}
+      {{ field(formulario.team_ids, 'users') }}
       {{ field(formulario.url, 'link', placeholder='https://...') }}
       {{ field(formulario.arquivo, 'clipboard-list', extra={'accept': '.pdf,.png,.jpg,.jpeg,.gif,.webp,application/pdf,image/png,image/jpeg,image/gif,image/webp'}) }}
       <div style="display:flex;gap:8px;flex-wrap:wrap;">

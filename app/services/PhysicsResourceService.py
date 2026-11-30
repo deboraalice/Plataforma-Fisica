@@ -3,6 +3,8 @@ from urllib.parse import parse_qs, urlparse
 
 from app import db
 from app.models.physics import PhysicsResource, PhysicsTopic
+from app.models.team import Team, TeamMembership
+from sqlalchemy import or_
 from app.timeutils import agora_utc
 from sqlalchemy.orm import defer
 
@@ -73,21 +75,36 @@ def _validar_url(url):
 
 class PhysicsResourceService:
     @staticmethod
-    def recursos_publicos(topic_id):
-        return (
-            PhysicsResource.query.filter_by(
-                topic_id=topic_id,
-                is_active=True,
+    def recursos_publicos(topic_id, student_id=None):
+        query = PhysicsResource.query.filter_by(topic_id=topic_id, is_active=True)
+        if student_id is not None:
+            team_ids = db.session.query(TeamMembership.team_id).filter_by(
+                student_id=student_id, left_at=None
             )
+            query = query.filter(or_(
+                PhysicsResource.team_id.is_(None),
+                PhysicsResource.team_id.in_(team_ids),
+                PhysicsResource.teams.any(Team.id.in_(team_ids)),
+            ))
+        else:
+            query = query.filter(PhysicsResource.team_id.is_(None))
+        return (
+            query
             .options(defer(PhysicsResource.file_data))
             .order_by(PhysicsResource.created_at, PhysicsResource.id)
             .all()
         )
 
     @staticmethod
-    def listar_para_gerencia(topic_id):
+    def listar_para_gerencia(topic_id, professor_id=None):
+        query = PhysicsResource.query.filter_by(topic_id=topic_id)
+        if professor_id is not None:
+            query = query.filter(or_(
+                PhysicsResource.team_id.is_(None),
+                PhysicsResource.professor_id == professor_id,
+            ))
         return (
-            PhysicsResource.query.filter_by(topic_id=topic_id)
+            query
             .options(defer(PhysicsResource.file_data))
             .order_by(PhysicsResource.created_at.desc(), PhysicsResource.id.desc())
             .all()
@@ -101,7 +118,8 @@ class PhysicsResourceService:
         ).first()
 
     @staticmethod
-    def salvar_publico(topic_id, title, description, url, arquivo=None, resource=None):
+    def salvar_publico(topic_id, title, description, url, arquivo=None, resource=None,
+                       professor_id=None, team_ids=None):
         if PhysicsTopic.query.filter_by(id=topic_id).first() is None:
             raise ResourceError("O tópico selecionado não existe.")
 
@@ -125,9 +143,19 @@ class PhysicsResourceService:
         if resource is not None and resource.topic_id != topic_id:
             raise ResourceError("Este material pertence a outro tópico.")
 
+        teams = []
+        team_ids = list(dict.fromkeys(team_ids or []))
+        if team_ids:
+            teams = Team.query.filter(
+                Team.id.in_(team_ids), Team.professor_id == professor_id,
+                Team.archived_at.is_(None),
+            ).all()
+            if len(teams) != len(team_ids):
+                raise ResourceError("Uma ou mais turmas selecionadas não estão disponíveis.")
         material.topic_id = topic_id
-        material.team_id = None
-        material.professor_id = None
+        material.team_id = teams[0].id if teams else None
+        material.professor_id = professor_id if teams else None
+        material.teams = teams
         material.title = title.strip()
         material.description = (description or "").strip() or None
         material.url = normalized_url
@@ -146,5 +174,22 @@ class PhysicsResourceService:
     @staticmethod
     def remover_material(material):
         material.is_active = False
+        material.updated_at = agora_utc()
+        db.session.commit()
+
+    @staticmethod
+    def remover_da_turma(material, team):
+        remaining = [item for item in material.teams if item.id != team.id]
+        if material.team_id == team.id and not material.teams:
+            material.is_active = False
+            material.team_id = None
+            material.professor_id = None
+        else:
+            material.teams = remaining
+            if material.team_id == team.id:
+                material.team_id = remaining[0].id if remaining else None
+                if not remaining:
+                    material.is_active = False
+                    material.professor_id = None
         material.updated_at = agora_utc()
         db.session.commit()

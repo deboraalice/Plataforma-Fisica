@@ -9,7 +9,7 @@
   <div class="page-header">
     <div>
       <h2 class="page-title">Minhas turmas</h2>
-      <p class="page-sub">Crie turmas e compartilhe o código de acesso com seus alunos.</p>
+      <p class="page-sub">Crie turmas e convide estudantes pelo e-mail.</p>
     </div>
   </div>
 
@@ -20,6 +20,16 @@
       {{ field(formulario.nome, 'clipboard-list', placeholder='Ex.: Física 2º ano A') }}
       <button type="submit" class="btn btn-primary">{{ icon('plus', 16) }} Criar turma</button>
     </form>
+  </section>
+
+  <section class="card" style="padding:24px; margin-bottom:24px;">
+    <h3>Google Sala de Aula</h3>
+    <p class="page-sub">Importe uma turma existente e confira os estudantes antes de criar os convites.</p>
+    {% if google_connected %}
+      <a class="btn btn-secondary" href="{{ url_for('importar_turmas_google') }}">Escolher turma para importar</a>
+    {% else %}
+      <a class="btn btn-secondary" href="{{ url_for('conectar_google_classroom') }}">Conectar conta Google</a>
+    {% endif %}
   </section>
 
   <section aria-label="Turmas cadastradas">
