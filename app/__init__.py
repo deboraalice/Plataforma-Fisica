@@ -69,6 +69,32 @@ def _upgrade_physics_topic_schema():
     db.session.commit()
 
 
+def _upgrade_physics_resource_file_schema():
+    """Adiciona campos opcionais para arquivos anexados aos materiais."""
+    inspector = inspect(db.engine)
+    if "physics_resource" not in inspector.get_table_names():
+        return
+
+    columns = {
+        column["name"]
+        for column in inspector.get_columns("physics_resource")
+    }
+    dialect = db.engine.dialect.name
+    binary_type = "BYTEA" if dialect == "postgresql" else (
+        "LONGBLOB" if dialect == "mysql" else "BLOB"
+    )
+    additions = {
+        "file_data": f"{binary_type} NULL",
+        "file_mime_type": "VARCHAR(100) NULL",
+    }
+    for name, definition in additions.items():
+        if name not in columns:
+            db.session.execute(
+                text(f"ALTER TABLE physics_resource ADD COLUMN {name} {definition}")
+            )
+    db.session.commit()
+
+
 def _upgrade_quiz_image_schema():
     """Adiciona campos de imagem a questões e alternativas já existentes."""
     inspector = inspect(db.engine)
@@ -145,12 +171,42 @@ def _backfill_quiz_completions():
     db.session.commit()
 
 
+def _backfill_team_memberships():
+    """Preserva vínculos armazenados no campo legado student.team_id."""
+    if "student" not in inspect(db.engine).get_table_names():
+        return
+    columns = {column["name"] for column in inspect(db.engine).get_columns("student")}
+    if "team_id" not in columns or "team_membership" not in inspect(db.engine).get_table_names():
+        return
+    db.session.execute(text(
+        "INSERT INTO team_membership (team_id, student_id, joined_at, left_at) "
+        "SELECT student.team_id, student.id, NULL, NULL FROM student "
+        "WHERE student.team_id IS NOT NULL AND NOT EXISTS ("
+        "SELECT 1 FROM team_membership WHERE team_membership.student_id = student.id "
+        "AND team_membership.team_id = student.team_id AND team_membership.left_at IS NULL)"
+    ))
+    db.session.commit()
+
+
+def _backfill_resource_team_targets():
+    """Converte associações antigas de material a uma única turma para a nova relação."""
+    from app.models.physics import PhysicsResource
+
+    for resource in PhysicsResource.query.filter(PhysicsResource.team_id.isnot(None)).all():
+        if resource.team is not None and all(team.id != resource.team_id for team in resource.teams):
+            resource.teams.append(resource.team)
+    db.session.commit()
+
+
 if not _is_flask_db_command:
     with app.app_context():
         db.create_all()
         _upgrade_physics_topic_schema()
+        _upgrade_physics_resource_file_schema()
         _upgrade_quiz_image_schema()
         _upgrade_video_watch_schema()
         _backfill_quiz_completions()
+        _backfill_team_memberships()
+        _backfill_resource_team_targets()
         RankingService.registrar_pontos_historicos()
         PhysicsService.seed_conteudo_inicial()

@@ -3,6 +3,7 @@ from wtforms import (
     BooleanField,
     FileField,
     IntegerField,
+    SelectMultipleField,
     SelectField,
     StringField,
     SubmitField,
@@ -29,19 +30,30 @@ class PhysicsTopicContentForm(FlaskForm):
 
 
 class PhysicsResourceForm(FlaskForm):
+    team_ids = SelectMultipleField(
+        "Compartilhar somente com estas turmas (deixe vazio para publicar para todos)",
+        coerce=int,
+        choices=[],
+    )
     title = StringField(
         "Título do material",
         validators=[DataRequired(message="Informe o título."), Length(max=160)],
     )
     description = TextAreaField("Descrição (opcional)", validators=[Length(max=1000)])
     url = StringField(
-        "Link da videoaula ou material",
-        validators=[DataRequired(message="Informe um link."), Length(max=1024)],
+        "Link da videoaula ou material (opcional se enviar arquivo)",
+        validators=[Optional(), Length(max=1024)],
     )
+    arquivo = FileField("Arquivo PDF ou imagem (opcional se informar link)")
     submit = SubmitField("Salvar material")
 
 
 class QuizForm(FlaskForm):
+    team_ids = SelectMultipleField(
+        "Disponibilizar somente para estas turmas (deixe vazio para publicar para todos)",
+        coerce=int,
+        choices=[],
+    )
     title = StringField(
         "Nome do simulado",
         validators=[DataRequired(message="Informe o nome."), Length(max=160)],

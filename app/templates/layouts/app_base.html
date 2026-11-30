@@ -8,6 +8,7 @@
 #}
 {% if current_user.get_id().startswith('professor:') %}
   {% set nav_items = [
+    ('turmas_professor', 'users', 'Turmas'),
     ('gerenciar_conteudos', 'clipboard-list', 'Conteúdos'),
     ('fisica', 'atom', 'Física'),
   ] %}
@@ -19,6 +20,7 @@
     ('cronograma', 'calendar',         'Cronograma'),
     ('pomodoro',   'timer',            'Pomodoro'),
     ('fisica',     'atom',             'Física'),
+    ('turmas',     'users',            'Turmas'),
     ('ranking',    'trophy',           'Ranking'),
   ] %}
 {% endif %}

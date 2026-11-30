@@ -1,6 +1,21 @@
 from app import db
 from app.timeutils import agora_utc
-from sqlalchemy import CheckConstraint
+from sqlalchemy import CheckConstraint, Table, Column, ForeignKey
+
+
+physics_resource_teams = Table(
+    "physics_resource_teams",
+    db.metadata,
+    Column("resource_id", ForeignKey("physics_resource.id"), primary_key=True),
+    Column("team_id", ForeignKey("team.id"), primary_key=True),
+)
+
+quiz_teams = Table(
+    "quiz_teams",
+    db.metadata,
+    Column("quiz_id", ForeignKey("quiz.id"), primary_key=True),
+    Column("team_id", ForeignKey("team.id"), primary_key=True),
+)
 
 
 class PhysicsUnit(db.Model):
@@ -65,6 +80,8 @@ class Quiz(db.Model):
     title = db.Column(db.String(160), nullable=False)
     is_active = db.Column(db.Boolean, nullable=False, default=True)
     points_per_correct = db.Column(db.Integer, nullable=False, default=1)
+    professor_id = db.Column(db.Integer, db.ForeignKey("professor.id"), nullable=True, index=True)
+    teams = db.relationship("Team", secondary=quiz_teams, backref="private_quizzes")
 
     questions = db.relationship(
         "QuizQuestion",
@@ -121,11 +138,14 @@ class PhysicsResource(db.Model):
     description = db.Column(db.Text, nullable=True)
     url = db.Column(db.String(1024), nullable=False)
     youtube_video_id = db.Column(db.String(11), nullable=True)
+    file_data = db.Column(db.LargeBinary, nullable=True)
+    file_mime_type = db.Column(db.String(100), nullable=True)
     is_active = db.Column(db.Boolean, nullable=False, default=True)
     created_at = db.Column(db.DateTime, nullable=False, default=agora_utc)
     updated_at = db.Column(db.DateTime, nullable=False, default=agora_utc, onupdate=agora_utc)
 
     team = db.relationship("Team", backref=db.backref("physics_resources", lazy="dynamic"))
+    teams = db.relationship("Team", secondary=physics_resource_teams, backref="shared_physics_resources")
     professor = db.relationship("Professor", backref=db.backref("physics_resources", lazy="dynamic"))
 
     @property

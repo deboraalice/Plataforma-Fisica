@@ -11,6 +11,7 @@ from app.models.physics import (
     QuizQuestion,
 )
 from app.models.point_transaction import PointTransaction
+from app.models.team import TeamMembership
 from app.services.PointsService import PointsService
 from app.timeutils import agora_utc
 
@@ -27,6 +28,14 @@ class QuizService:
         quiz = db.session.get(Quiz, quiz_id)
         if quiz is None or not quiz.is_active:
             raise QuizError("Este quiz não está disponível.")
+        if quiz.teams:
+            student_team_ids = {
+                row.team_id for row in TeamMembership.query.filter_by(
+                    student_id=student_id, left_at=None
+                ).all()
+            }
+            if not any(team.id in student_team_ids for team in quiz.teams):
+                raise QuizError("Este simulado não está disponível para suas turmas.")
         if not quiz.questions.first():
             raise QuizError("Este quiz ainda não tem questões.")
         if QuizCompletion.query.filter_by(student_id=student_id, quiz_id=quiz.id).first():

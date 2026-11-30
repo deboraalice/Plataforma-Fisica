@@ -1,0 +1,29 @@
+{% extends "layouts/app_base.html" %}
+{% from "components/macros.html" import icon %}
+
+{% block title %}Importar turmas do Google - FísicaFlow{% endblock %}
+{% block page_title %}Importar turmas{% endblock %}
+
+{% block content %}
+<div class="animate-fadeIn">
+  <div class="page-header"><div>
+    <a class="dash-link" href="{{ url_for('turmas_professor') }}">{{ icon('chevron-left', 14) }} Voltar às turmas</a>
+    <h2 class="page-title" style="margin-top:10px">Turmas do Google Sala de Aula</h2>
+    <p class="page-sub">Escolha uma turma para revisar seus estudantes antes da importação.</p>
+  </div></div>
+  {% if courses %}<div class="task-list">
+    {% for course in courses %}
+    <article class="card" style="padding:18px; display:flex; justify-content:space-between; gap:16px; align-items:center;">
+      <div><strong>{{ course.name }}</strong>{% if course.section %}<p class="page-sub">{{ course.section }}</p>{% endif %}</div>
+      {% if course.id in imported %}
+        <a class="btn btn-soft" href="{{ url_for('detalhe_turma', team_id=imported[course.id].team_id) }}">Já importada · abrir turma</a>
+      {% else %}
+        <a class="btn btn-primary" href="{{ url_for('confirmar_importacao_google', course_id=course.id) }}">Revisar</a>
+      {% endif %}
+    </article>
+    {% endfor %}
+  </div>{% else %}
+  <div class="empty"><h3>Nenhuma turma ativa encontrada</h3><p>Confira se a conta conectada é de um professor no Google Sala de Aula.</p></div>
+  {% endif %}
+</div>
+{% endblock %}

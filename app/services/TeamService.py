@@ -1,8 +1,9 @@
 import secrets
 import string
+from email_validator import validate_email, EmailNotValidError
 
 from app import db
-from app.models.team import Team, TeamMembership
+from app.models.team import Team, TeamMembership, TeamInvitation
 from app.timeutils import agora_utc
 
 
@@ -78,10 +79,12 @@ class TeamService:
 
     @staticmethod
     def entrar(student, team):
-        if team.archived_at is not None or not team.access_code_active:
-            raise ValueError("O código desta turma não está mais ativo.")
-        if student.team_id is not None:
-            raise ValueError("Saia da turma atual antes de entrar em outra.")
+        if team.archived_at is not None:
+            raise ValueError("Esta turma foi arquivada.")
+        if TeamMembership.query.filter_by(
+            student_id=student.id, team_id=team.id, left_at=None
+        ).first():
+            raise ValueError("Você já participa desta turma.")
 
         membership = TeamMembership(
             student_id=student.id,
@@ -89,9 +92,55 @@ class TeamService:
             joined_at=agora_utc(),
         )
         db.session.add(membership)
-        student.team_id = team.id
         db.session.commit()
         return membership
+
+    @staticmethod
+    def convidar_emails(team, professor_id, emails):
+        if team.professor_id != professor_id or team.archived_at is not None:
+            raise ValueError("Esta turma não pode receber convites.")
+        normalized = []
+        for raw_email in emails:
+            if not (raw_email or "").strip():
+                continue
+            try:
+                normalized.append(validate_email(
+                    raw_email.strip(), check_deliverability=False
+                ).normalized.lower())
+            except EmailNotValidError as erro:
+                raise ValueError(f"O e-mail '{raw_email.strip()}' não parece válido.") from erro
+        convites = []
+        for email in dict.fromkeys(normalized):
+            convite = TeamInvitation.query.filter_by(team_id=team.id, email=email).first()
+            if convite is not None and convite.cancelled_at is None and convite.accepted_at is None:
+                continue
+            if TeamMembership.query.filter_by(
+                team_id=team.id, left_at=None
+            ).join(TeamMembership.student).filter_by(email=email).first():
+                continue
+            if convite is None:
+                convite = TeamInvitation(team_id=team.id, email=email, invited_by_id=professor_id)
+                db.session.add(convite)
+            else:
+                convite.cancelled_at = None
+                convite.accepted_at = None
+                convite.created_at = agora_utc()
+            convites.append(convite)
+        db.session.commit()
+        return convites
+
+    @staticmethod
+    def aceitar_convite(convite, student):
+        if convite.cancelled_at is not None or convite.accepted_at is not None:
+            raise ValueError("Este convite não está mais disponível.")
+        if convite.email.lower() != student.email.lower():
+            raise ValueError("Este convite foi enviado para outro e-mail.")
+        if convite.team.archived_at is not None:
+            raise ValueError("Esta turma foi arquivada.")
+        TeamService.entrar(student, convite.team)
+        convite.accepted_at = agora_utc()
+        db.session.commit()
+        return convite
 
     @staticmethod
     def _encerrar_vinculo(student, team_id):
@@ -119,20 +168,23 @@ class TeamService:
 
     @staticmethod
     def sair(student):
-        if student.team_id is None:
+        vinculos = TeamMembership.query.filter_by(student_id=student.id, left_at=None).all()
+        if not vinculos:
             return False
-        team_id = student.team_id
-        TeamService._encerrar_vinculo(student, team_id)
-        student.team_id = None
+        agora = agora_utc()
+        for vinculo in vinculos:
+            vinculo.left_at = agora
         db.session.commit()
         return True
 
     @staticmethod
     def remover_aluno(team, student):
-        if student.team_id != team.id:
+        membership = TeamMembership.query.filter_by(
+            student_id=student.id, team_id=team.id, left_at=None
+        ).order_by(TeamMembership.id.desc()).first()
+        if membership is None:
             return False
-        TeamService._encerrar_vinculo(student, team.id)
-        student.team_id = None
+        membership.left_at = agora_utc()
         db.session.commit()
         return True
 
@@ -142,9 +194,13 @@ class TeamService:
             return False
         team.archived_at = agora_utc()
         team.access_code_active = False
-        for student in team.students.all():
-            TeamService._encerrar_vinculo(student, team.id)
-            student.team_id = None
+        agora = agora_utc()
+        TeamMembership.query.filter_by(team_id=team.id, left_at=None).update(
+            {TeamMembership.left_at: agora}, synchronize_session=False
+        )
+        TeamInvitation.query.filter_by(team_id=team.id, cancelled_at=None).update(
+            {TeamInvitation.cancelled_at: agora}, synchronize_session=False
+        )
         db.session.commit()
         return True
 
