@@ -28,7 +28,7 @@ Esta intenção não significa que todos os recursos já atendam a um padrão de
 
 - **Servidor:** Python e Flask.
 - **Interface:** HTML, CSS, JavaScript e Canvas.
-- **Banco de dados:** SQLite por padrão; MySQL e PostgreSQL também podem ser configurados.
+- **Banco de dados:** PostgreSQL na configuração usada pelo projeto; SQLite e MySQL também são aceitos.
 - **Acesso:** integração OAuth2 com o SUAP.
 
 ## Executar no seu computador
@@ -93,8 +93,8 @@ Abra [http://127.0.0.1:5000](http://127.0.0.1:5000) no navegador. Para encerrar 
 
 O login pelo SUAP precisa de credenciais OAuth2. Elas não são necessárias para instalar as dependências, mas são necessárias para usar esse método de login.
 
-1. Crie um arquivo chamado `.env` na pasta principal do projeto. 
-2. Inclua as credenciais fornecidas ao registrar a aplicação OAuth2 no SUAP:
+1. Faça uma cópia do arquivo `.env.example` e chame a cópia de `.env`, na pasta principal do projeto.
+2. Inclua na cópia as credenciais fornecidas ao registrar a aplicação OAuth2 no SUAP:
 
    ```dotenv
    SUAP_CLIENT_ID=seu_client_id
@@ -107,7 +107,7 @@ O login pelo SUAP precisa de credenciais OAuth2. Elas não são necessárias par
 
    Esses endereços são diferentes para o SUAP. Cadastre o que corresponde ao endereço usado. Em um ambiente publicado, configure o endereço HTTPS do site, mantendo o final `/login/suap/callback`.
 
-O aplicativo usa SQLite por padrão e cria `app.db` na pasta do projeto. Para configurar MySQL ou PostgreSQL, defina `CURRENT_DATABASE` e as variáveis `DB_USERNAME`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT` e `DB_NAME` no `.env`. Nunca compartilhe credenciais nem publique o arquivo `.env`.
+O arquivo `.env.example` reflete a configuração PostgreSQL usada atualmente no projeto. Para SQLite, defina `CURRENT_DATABASE=sqlite`; nesse modo, o aplicativo cria `app.db` na pasta do projeto e não precisa das variáveis de conexão. Para PostgreSQL ou MySQL, preencha `DB_USERNAME`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT` e `DB_NAME`. Nunca compartilhe credenciais nem publique o arquivo `.env`; o `.env.example` contém apenas campos de exemplo.
 
 ## Organização dos arquivos
 
