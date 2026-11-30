@@ -13,7 +13,6 @@ AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 TOKEN_URL = "https://oauth2.googleapis.com/token"
 API_ROOT = "https://classroom.googleapis.com/v1"
 SCOPES = (
-    "openid email profile "
     "https://www.googleapis.com/auth/classroom.courses.readonly "
     "https://www.googleapis.com/auth/classroom.rosters.readonly "
     "https://www.googleapis.com/auth/classroom.profile.emails"
