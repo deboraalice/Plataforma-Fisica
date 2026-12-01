@@ -1988,6 +1988,7 @@ textarea#prompt:not(:placeholder-shown) { padding-top: 12px; text-align: left; }
 .student-classroom-item .btn { display: inline-flex; width: fit-content; align-items: center; gap: 7px; margin-top: 10px; }
 .student-classroom-empty { display: flex; align-items: center; gap: 10px; padding: 17px 18px; border: 1px dashed var(--border); border-radius: var(--radius-md); color: var(--muted); }
 .student-classroom-empty p { margin: 0; }
+.google-course-confirm-form { margin-top: 16px; }
 
 @media (max-width: 560px) {
   .student-classroom-header { align-items: flex-start; padding: 17px; }
