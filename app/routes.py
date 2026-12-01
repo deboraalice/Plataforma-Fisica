@@ -95,10 +95,18 @@ def sincronizar_notificacoes_de_convite():
 @app.context_processor
 def notificacoes_na_topbar():
     if current_user.is_authenticated and isinstance(current_user._get_current_object(), Student):
-        return {"notificacoes_nao_lidas": StudentNotification.query.filter_by(
+        items = StudentNotification.query.filter_by(student_id=current_user.id).order_by(
+            StudentNotification.created_at.desc(), StudentNotification.id.desc()
+        ).limit(8).all()
+        unread_count = StudentNotification.query.filter_by(
             student_id=current_user.id, read_at=None
-        ).count()}
-    return {"notificacoes_nao_lidas": 0}
+        ).count()
+        return {
+            "notificacoes_nao_lidas": unread_count,
+            "notificacoes_recentes": items,
+            "formulario_notificacao": TeamActionForm(),
+        }
+    return {"notificacoes_nao_lidas": 0, "notificacoes_recentes": []}
 
 
 @app.route("/")
@@ -462,6 +470,11 @@ def ler_notificacao(notification_id):
     if formulario.validate_on_submit():
         notification.read_at = agora_utc()
         db.session.commit()
+        if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+            unread_count = StudentNotification.query.filter_by(
+                student_id=current_user.id, read_at=None
+            ).count()
+            return jsonify(ok=True, unread_count=unread_count)
     if notification.announcement is not None:
         return redirect(url_for("detalhe_turma_estudante", team_id=notification.announcement.team_id))
     return redirect(url_for("notificacoes"))
@@ -476,6 +489,8 @@ def ler_todas_notificacoes():
             student_id=current_user.id, read_at=None
         ).update({"read_at": agora_utc()}, synchronize_session=False)
         db.session.commit()
+        if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+            return jsonify(ok=True, unread_count=0)
     return redirect(url_for("notificacoes"))
 
 
