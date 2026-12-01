@@ -97,6 +97,10 @@
           <span class="to-light">{{ icon('sun', 14) }} Claro</span>
         </button>
         {% if not current_user.get_id().startswith('professor:') %}
+        <a class="notification-bell" href="{{ url_for('notificacoes') }}" aria-label="Notificações{% if notificacoes_nao_lidas %}, {{ notificacoes_nao_lidas }} não lidas{% endif %}" title="Notificações">
+          {{ icon('bell', 19) }}
+          {% if notificacoes_nao_lidas %}<span class="notification-badge">{{ notificacoes_nao_lidas if notificacoes_nao_lidas < 100 else '99+' }}</span>{% endif %}
+        </a>
         <div class="points-badge points-badge-top" title="Seus pontos">{{ icon('zap', 14) }} <span data-points>{{ pontos }}</span> pts</div>
         {% endif %}
         <div class="avatar avatar-sm" title="{{ current_user.name }}">{{ iniciais }}</div>

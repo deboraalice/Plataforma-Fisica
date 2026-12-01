@@ -1,0 +1,83 @@
+{% extends "layouts/app_base.html" %}
+{% from "components/macros.html" import icon %}
+
+{% block title %}Notificações - FísicaFlow{% endblock %}
+{% block page_title %}Notificações{% endblock %}
+
+{% block content %}
+<div class="animate-fadeIn notifications-page">
+  <div class="page-header notifications-heading">
+    <div><h2 class="page-title">Notificações</h2><p class="page-sub">Convites e novidades das suas turmas.</p></div>
+    {% if notificacoes_nao_lidas %}
+    <form method="POST" action="{{ url_for('ler_todas_notificacoes') }}">
+      {{ formulario_acao.hidden_tag() }}
+      <button class="btn btn-soft" type="submit">Marcar todas como lidas</button>
+    </form>
+    {% endif %}
+  </div>
+
+  {% if notifications %}
+  <div class="notifications-list">
+    {% for notification in notifications %}
+      {% if notification.invitation %}
+      {% set convite = notification.invitation %}
+      <article class="card notification-card{% if not notification.read_at %} is-unread{% endif %}">
+        <div class="notification-copy">
+          <span class="notification-icon">{{ icon('users', 19) }}</span>
+          <div>
+            <h3>Convite para {{ convite.team.nome }}</h3>
+            {% if convite.cancelled_at %}
+              <p>Este convite foi recusado.</p>
+            {% elif convite.accepted_at %}
+              <p>Você já aceitou este convite.</p>
+            {% else %}
+              <p>{{ convite.team.professor.name }} convidou você para participar desta turma.</p>
+            {% endif %}
+            <time datetime="{{ notification.created_at.isoformat() }}">{{ para_local(notification.created_at).strftime('%d/%m/%Y às %H:%M') }}</time>
+          </div>
+        </div>
+        {% if not convite.cancelled_at and not convite.accepted_at and convite.team.archived_at is none %}
+        <div class="notification-actions">
+          <form method="POST" action="{{ url_for('aceitar_convite_turma', invitation_id=convite.id) }}">
+            {{ formulario_acao.hidden_tag() }}
+            <button class="btn btn-primary" type="submit">Aceitar convite</button>
+          </form>
+          <form method="POST" action="{{ url_for('recusar_convite_turma', invitation_id=convite.id) }}">
+            {{ formulario_acao.hidden_tag() }}
+            <button class="btn btn-soft" type="submit">Recusar</button>
+          </form>
+        </div>
+        {% endif %}
+        {% if not notification.read_at %}
+        <form method="POST" action="{{ url_for('ler_notificacao', notification_id=notification.id) }}" class="notification-read-form">
+          {{ formulario_acao.hidden_tag() }}
+          <button class="notification-read" type="submit">Marcar como lida</button>
+        </form>
+        {% endif %}
+      </article>
+      {% elif notification.announcement %}
+      {% set aviso = notification.announcement %}
+      <article class="card notification-card{% if not notification.read_at %} is-unread{% endif %}">
+        <div class="notification-copy">
+          <span class="notification-icon">{{ icon('info', 19) }}</span>
+          <div>
+            <h3>{{ aviso.title }}</h3>
+            <p><strong>{{ aviso.team.nome }}</strong> · {{ aviso.body }}</p>
+            <time datetime="{{ notification.created_at.isoformat() }}">{{ para_local(notification.created_at).strftime('%d/%m/%Y às %H:%M') }}</time>
+          </div>
+        </div>
+        {% if not notification.read_at %}
+        <form method="POST" action="{{ url_for('ler_notificacao', notification_id=notification.id) }}" class="notification-read-form">
+          {{ formulario_acao.hidden_tag() }}
+          <button class="notification-read" type="submit">Ler aviso</button>
+        </form>
+        {% else %}<a class="notification-read" href="{{ url_for('detalhe_turma_estudante', team_id=aviso.team_id) }}">Abrir turma</a>{% endif %}
+      </article>
+      {% endif %}
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="empty"><h3>Nenhuma notificação</h3><p>Quando houver um convite ou aviso de turma, ele aparecerá aqui.</p></div>
+  {% endif %}
+</div>
+{% endblock %}
