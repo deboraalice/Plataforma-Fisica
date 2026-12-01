@@ -5,7 +5,6 @@ from sqlalchemy import func
 
 from app import db
 from app.models.team import Team, TeamMembership, TeamInvitation
-from app.models.student_notification import StudentNotification
 from app.models.student import Student
 from app.timeutils import agora_utc
 
@@ -122,6 +121,16 @@ class TeamService:
                 if active_membership:
                     skipped += 1
                     continue
+                db.session.add(TeamMembership(
+                    student_id=student.id, team_id=team.id, joined_at=agora_utc()
+                ))
+                invitation = TeamInvitation.query.filter_by(
+                    team_id=team.id, email=email
+                ).first()
+                if invitation is not None and invitation.cancelled_at is None:
+                    invitation.accepted_at = agora_utc()
+                added += 1
+                continue
             convite = TeamInvitation.query.filter_by(team_id=team.id, email=email).first()
             if convite is not None and convite.cancelled_at is None and convite.accepted_at is None:
                 skipped += 1
@@ -133,19 +142,6 @@ class TeamService:
                 convite.cancelled_at = None
                 convite.accepted_at = None
                 convite.created_at = agora_utc()
-            if student is not None:
-                db.session.flush()
-                notification = StudentNotification.query.filter_by(
-                    student_id=student.id, invitation_id=convite.id
-                ).first()
-                if notification is None:
-                    db.session.add(StudentNotification(
-                        student_id=student.id, invitation_id=convite.id,
-                        created_at=convite.created_at,
-                    ))
-                else:
-                    notification.created_at = convite.created_at
-                    notification.read_at = None
             pending += 1
         db.session.commit()
         return {"added": added, "pending": pending, "skipped": skipped}

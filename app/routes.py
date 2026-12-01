@@ -19,7 +19,7 @@ from flask import (
 )
 from flask_login import login_user, logout_user, login_required, current_user
 from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy import func, or_
+from sqlalchemy import or_
 from app import app, db
 from app.forms.login_form import LoginForm
 from app.forms.student_form import RegistrationForm
@@ -39,7 +39,6 @@ from app.models.task import Task
 from app.models.schedule_item import ScheduleItem
 from app.models.student import Student
 from app.models.team import Team, TeamMembership, TeamInvitation, TeamAnnouncement
-from app.models.student_notification import StudentNotification
 from app.models.google_classroom import GoogleClassroomConnection, GoogleCourseImport
 from app.models.pomodoro_session import PomodoroSession
 from app.models.physics import Quiz, QuizAnswer, QuizAttempt, QuizCompletion, QuizOption, QuizQuestion, PhysicsTopic, PhysicsResource, VideoWatch
@@ -60,53 +59,6 @@ from app.services.TeamService import TeamService
 from app.services.GoogleClassroomService import GoogleClassroomService, GoogleClassroomError
 from app.services.RankingService import RankingService
 from app.timeutils import agora_utc, para_local
-
-
-@app.before_request
-def sincronizar_notificacoes_de_convite():
-    if not current_user.is_authenticated or not isinstance(current_user._get_current_object(), Student):
-        return
-    email = current_user.email.strip().lower()
-    invitations = TeamInvitation.query.join(Team).filter(
-        func.lower(TeamInvitation.email) == email,
-        TeamInvitation.accepted_at.is_(None),
-        TeamInvitation.cancelled_at.is_(None),
-        Team.archived_at.is_(None),
-    ).all()
-    created = False
-    for invitation in invitations:
-        exists = StudentNotification.query.filter_by(
-            student_id=current_user.id, invitation_id=invitation.id
-        ).first()
-        if exists is None:
-            db.session.add(StudentNotification(
-                student_id=current_user.id, invitation_id=invitation.id,
-                created_at=invitation.created_at,
-            ))
-            created = True
-        elif exists.created_at < invitation.created_at:
-            exists.created_at = invitation.created_at
-            exists.read_at = None
-            created = True
-    if created:
-        db.session.commit()
-
-
-@app.context_processor
-def notificacoes_na_topbar():
-    if current_user.is_authenticated and isinstance(current_user._get_current_object(), Student):
-        items = StudentNotification.query.filter_by(student_id=current_user.id).order_by(
-            StudentNotification.created_at.desc(), StudentNotification.id.desc()
-        ).limit(8).all()
-        unread_count = StudentNotification.query.filter_by(
-            student_id=current_user.id, read_at=None
-        ).count()
-        return {
-            "notificacoes_nao_lidas": unread_count,
-            "notificacoes_recentes": items,
-            "formulario_notificacao": TeamActionForm(),
-        }
-    return {"notificacoes_nao_lidas": 0, "notificacoes_recentes": []}
 
 
 @app.route("/")
@@ -388,18 +340,9 @@ def publicar_aviso_turma(team_id):
         if not title or len(title) > 160 or not body or len(body) > 5000:
             flash("Informe um título (até 160 caracteres) e um aviso (até 5.000 caracteres).", "warning")
         else:
-            aviso = TeamAnnouncement(
+            db.session.add(TeamAnnouncement(
                 team_id=turma.id, professor_id=current_user.id, title=title, body=body
-            )
-            db.session.add(aviso)
-            db.session.flush()
-            student_ids = db.session.query(TeamMembership.student_id).filter_by(
-                team_id=turma.id, left_at=None
-            ).distinct().all()
-            for (student_id,) in student_ids:
-                db.session.add(StudentNotification(
-                    student_id=student_id, announcement_id=aviso.id
-                ))
+            ))
             db.session.commit()
             flash("Aviso publicado para esta turma.", "success")
     return redirect(url_for("detalhe_turma", team_id=turma.id))
@@ -418,80 +361,8 @@ def aceitar_convite_turma(invitation_id):
         except ValueError as erro:
             flash(str(erro), "warning")
         else:
-            notification = StudentNotification.query.filter_by(
-                student_id=current_user.id, invitation_id=convite.id
-            ).first()
-            if notification is not None:
-                notification.read_at = agora_utc()
-                db.session.commit()
             flash(f"Você entrou na turma {convite.team.nome}.", "success")
     return redirect(url_for("turmas"))
-
-
-@app.route("/turmas/convites/<int:invitation_id>/recusar", methods=["POST"])
-@student_required
-def recusar_convite_turma(invitation_id):
-    convite = TeamInvitation.query.filter_by(
-        id=invitation_id, email=current_user.email.lower(),
-        accepted_at=None, cancelled_at=None,
-    ).first_or_404()
-    formulario = TeamActionForm()
-    if formulario.validate_on_submit():
-        convite.cancelled_at = agora_utc()
-        notification = StudentNotification.query.filter_by(
-            student_id=current_user.id, invitation_id=convite.id
-        ).first()
-        if notification is not None:
-            notification.read_at = agora_utc()
-        db.session.commit()
-        flash("Convite recusado.", "info")
-    return redirect(url_for("notificacoes"))
-
-
-@app.route("/notificacoes")
-@student_required
-def notificacoes():
-    items = StudentNotification.query.filter_by(student_id=current_user.id).order_by(
-        StudentNotification.created_at.desc(), StudentNotification.id.desc()
-    ).limit(100).all()
-    return render_template(
-        "notifications/index.html", notifications=items,
-        formulario_acao=TeamActionForm(),
-    )
-
-
-@app.route("/notificacoes/<int:notification_id>/ler", methods=["POST"])
-@student_required
-def ler_notificacao(notification_id):
-    notification = StudentNotification.query.filter_by(
-        id=notification_id, student_id=current_user.id
-    ).first_or_404()
-    formulario = TeamActionForm()
-    if formulario.validate_on_submit():
-        notification.read_at = agora_utc()
-        db.session.commit()
-        if request.headers.get("X-Requested-With") == "XMLHttpRequest":
-            unread_count = StudentNotification.query.filter_by(
-                student_id=current_user.id, read_at=None
-            ).count()
-            return jsonify(ok=True, unread_count=unread_count)
-    if notification.announcement is not None:
-        return redirect(url_for("detalhe_turma_estudante", team_id=notification.announcement.team_id))
-    return redirect(url_for("notificacoes"))
-
-
-@app.route("/notificacoes/ler-todas", methods=["POST"])
-@student_required
-def ler_todas_notificacoes():
-    formulario = TeamActionForm()
-    if formulario.validate_on_submit():
-        StudentNotification.query.filter_by(
-            student_id=current_user.id, read_at=None
-        ).update({"read_at": agora_utc()}, synchronize_session=False)
-        db.session.commit()
-        if request.headers.get("X-Requested-With") == "XMLHttpRequest":
-            return jsonify(ok=True, unread_count=0)
-    return redirect(url_for("notificacoes"))
 
 
 @app.route("/turmas/<int:team_id>/sair", methods=["POST"])

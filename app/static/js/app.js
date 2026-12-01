@@ -28,69 +28,6 @@
     if (e.key === 'Escape') setSidebar(false);
   });
 
-  /* ---- Painel de notificações do aluno ---- */
-  var notificationToggle = document.querySelector('[data-notification-toggle]');
-  var notificationPanel = document.querySelector('[data-notification-panel]');
-  function setNotificationsOpen(open) {
-    if (!notificationToggle || !notificationPanel) return;
-    notificationPanel.hidden = !open;
-    notificationToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-  }
-  if (notificationToggle && notificationPanel) {
-    notificationToggle.addEventListener('click', function () {
-      setNotificationsOpen(notificationPanel.hidden);
-    });
-    document.addEventListener('click', function (e) {
-      if (!e.target.closest('.notification-menu')) setNotificationsOpen(false);
-    });
-    document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape') setNotificationsOpen(false);
-    });
-  }
-  document.querySelectorAll('[data-notification-read-form]').forEach(function (form) {
-    form.addEventListener('submit', function (e) {
-      e.preventDefault();
-      var submitButton = form.querySelector('button[type="submit"]');
-      if (submitButton) submitButton.disabled = true;
-      fetch(form.action, {
-        method: 'POST',
-        body: new FormData(form),
-        credentials: 'same-origin',
-        headers: { 'X-Requested-With': 'XMLHttpRequest' }
-      }).then(function (response) {
-        if (!response.ok) throw new Error('Não foi possível atualizar a notificação.');
-        return response.json();
-      }).then(function (result) {
-        var badge = document.querySelector('.notification-badge');
-        if (result.unread_count > 0) {
-          if (!badge) {
-            badge = document.createElement('span');
-            badge.className = 'notification-badge';
-            notificationToggle.appendChild(badge);
-          }
-          badge.textContent = result.unread_count > 99 ? '99+' : result.unread_count;
-          notificationToggle.setAttribute('aria-label', 'Notificações, ' + result.unread_count + ' não lidas');
-        } else {
-          if (badge) badge.remove();
-          if (notificationToggle) notificationToggle.setAttribute('aria-label', 'Notificações');
-        }
-
-        if (form.hasAttribute('data-notification-read-all')) {
-          document.querySelectorAll('.notification-panel-item.is-unread').forEach(function (item) {
-            item.classList.remove('is-unread');
-          });
-          form.remove();
-        } else {
-          var item = form.closest('.notification-panel-item');
-          if (item) item.classList.remove('is-unread');
-          form.remove();
-        }
-      }).catch(function () {
-        HTMLFormElement.prototype.submit.call(form);
-      });
-    });
-  });
-
   /* ---- Tema claro/escuro (lembra a escolha no navegador) ---- */
   document.querySelectorAll('[data-theme-toggle]').forEach(function (btn) {
     btn.addEventListener('click', function () {

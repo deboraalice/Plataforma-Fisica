@@ -598,20 +598,6 @@ a.nav-item:hover { background: var(--primary-soft); color: var(--primary); }
 .topbar-title { flex: 1; font-size: 16px; font-weight: 600; }
 .topbar-actions { display: flex; align-items: center; gap: 12px; }
 .points-badge-top { display: none; padding: 6px 12px; font-size: 14px; }
-.notification-menu { position: relative; }
-.notification-bell { position: relative; display: inline-grid; width: 38px; height: 38px; place-items: center; padding: 0; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--primary); cursor: pointer; }
-.notification-bell:hover { background: var(--primary-soft); }
-.notification-badge { position: absolute; top: -2px; right: -3px; min-width: 18px; height: 18px; padding: 0 4px; border: 2px solid var(--bg); border-radius: 999px; background: var(--error); color: #fff; font-size: 10px; font-weight: 700; line-height: 14px; text-align: center; }
-.notification-panel { position: absolute; top: calc(100% + 10px); right: 0; z-index: 40; display: flex; width: min(380px, calc(100vw - 24px)); max-height: min(72vh, 540px); flex-direction: column; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--card); box-shadow: var(--shadow-lg); color: var(--text); }
-.notification-panel-heading { display: flex; align-items: center; justify-content: space-between; padding: 16px 18px 12px; border-bottom: 1px solid var(--border); }
-.notification-panel-list { overflow-y: auto; }
-.notification-panel-item { padding: 13px 18px; border-bottom: 1px solid var(--border); }
-.notification-panel-item.is-unread { background: color-mix(in srgb, var(--primary-soft) 45%, var(--card)); }
-.notification-panel-item strong { display: block; font-size: 0.9rem; }
-.notification-panel-item p { display: -webkit-box; overflow: hidden; margin: 4px 0 6px; color: var(--muted); font-size: 0.82rem; line-height: 1.4; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
-.notification-panel-action, .notification-panel-footer button { padding: 0; border: 0; background: transparent; color: var(--primary); font: inherit; font-size: 0.82rem; font-weight: 650; cursor: pointer; }
-.notification-panel-footer { padding: 12px 18px; text-align: center; }
-.notification-panel-empty { margin: 0; padding: 22px 18px; color: var(--muted); font-size: 0.9rem; text-align: center; }
 
 .theme-toggle {
   display: inline-flex;
@@ -2003,28 +1989,8 @@ textarea#prompt:not(:placeholder-shown) { padding-top: 12px; text-align: left; }
 .student-classroom-empty { display: flex; align-items: center; gap: 10px; padding: 17px 18px; border: 1px dashed var(--border); border-radius: var(--radius-md); color: var(--muted); }
 .student-classroom-empty p { margin: 0; }
 .google-course-confirm-form { margin-top: 16px; }
-.notifications-page { max-width: 900px; margin: 0 auto; }
-.notifications-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 22px; }
-.notifications-heading .page-title { margin: 0; }
-.notifications-heading .page-sub { margin: 5px 0 0; }
-.notifications-list { display: grid; gap: 12px; }
-.notification-card { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 18px; }
-.notification-card.is-unread { border-color: var(--primary); background: color-mix(in srgb, var(--primary-soft) 45%, var(--card)); }
-.notification-copy { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
-.notification-copy h3 { margin: 0 0 5px; font-size: 1rem; }
-.notification-copy p { margin: 0 0 7px; color: var(--muted); line-height: 1.5; }
-.notification-copy time { color: var(--muted); font-size: 0.8rem; }
-.notification-icon { display: grid; width: 38px; height: 38px; flex: 0 0 38px; place-items: center; border-radius: 11px; background: var(--primary-soft); color: var(--primary); }
-.notification-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.notification-read-form { flex: 0 0 auto; }
-.notification-read { padding: 7px 10px; border: 0; background: transparent; color: var(--primary); font: inherit; cursor: pointer; text-decoration: none; }
 
 @media (max-width: 560px) {
   .student-classroom-header { align-items: flex-start; padding: 17px; }
   .student-classroom-item { padding: 15px; }
-  .notification-card { align-items: flex-start; flex-direction: column; }
-  .notification-actions { width: 100%; }
-  .notification-actions form, .notification-actions .btn { flex: 1; }
-  .notification-actions .btn { width: 100%; }
-  .notifications-heading { align-items: flex-start; flex-direction: column; }
 }

@@ -97,58 +97,6 @@
           <span class="to-light">{{ icon('sun', 14) }} Claro</span>
         </button>
         {% if not current_user.get_id().startswith('professor:') %}
-        <div class="notification-menu">
-          <button type="button" class="notification-bell" data-notification-toggle aria-controls="notification-panel" aria-expanded="false" aria-label="Notificações{% if notificacoes_nao_lidas %}, {{ notificacoes_nao_lidas }} não lidas{% endif %}" title="Notificações">
-            {{ icon('bell', 19) }}
-            {% if notificacoes_nao_lidas %}<span class="notification-badge">{{ notificacoes_nao_lidas if notificacoes_nao_lidas < 100 else '99+' }}</span>{% endif %}
-          </button>
-          <section class="notification-panel" id="notification-panel" data-notification-panel hidden aria-label="Notificações recentes">
-            <div class="notification-panel-heading"><strong>Notificações</strong></div>
-            {% if notificacoes_recentes %}
-              <div class="notification-panel-list">
-                {% for notification in notificacoes_recentes %}
-                  {% if notification.invitation %}
-                    {% set convite = notification.invitation %}
-                    <article class="notification-panel-item{% if not notification.read_at %} is-unread{% endif %}">
-                      <strong>Convite para {{ convite.team.nome }}</strong>
-                      <p>{{ convite.team.professor.name }} convidou você para a turma.</p>
-                      {% if not convite.accepted_at and not convite.cancelled_at and convite.team.archived_at is none %}
-                      <form method="POST" action="{{ url_for('aceitar_convite_turma', invitation_id=convite.id) }}">
-                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                        <button class="notification-panel-action" type="submit">Aceitar convite</button>
-                      </form>
-                      {% endif %}
-                      {% if not notification.read_at %}
-                      <form method="POST" action="{{ url_for('ler_notificacao', notification_id=notification.id) }}" data-notification-read-form>
-                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                        <button class="notification-panel-action" type="submit">Marcar como lida</button>
-                      </form>
-                      {% endif %}
-                    </article>
-                  {% elif notification.announcement %}
-                    {% set aviso = notification.announcement %}
-                    <article class="notification-panel-item{% if not notification.read_at %} is-unread{% endif %}">
-                      <strong>{{ aviso.title }}</strong>
-                      <p>{{ aviso.team.nome }} · {{ aviso.body }}</p>
-                      <form method="POST" action="{{ url_for('ler_notificacao', notification_id=notification.id) }}">
-                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                        <button class="notification-panel-action" type="submit">Marcar como lido</button>
-                      </form>
-                    </article>
-                  {% endif %}
-                {% endfor %}
-              </div>
-              {% if notificacoes_nao_lidas %}
-              <form class="notification-panel-footer" method="POST" action="{{ url_for('ler_todas_notificacoes') }}" data-notification-read-form data-notification-read-all>
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <button type="submit">Marcar todas como lidas</button>
-              </form>
-              {% endif %}
-            {% else %}
-              <p class="notification-panel-empty">Nenhuma notificação por enquanto.</p>
-            {% endif %}
-          </section>
-        </div>
         <div class="points-badge points-badge-top" title="Seus pontos">{{ icon('zap', 14) }} <span data-points>{{ pontos }}</span> pts</div>
         {% endif %}
         <div class="avatar avatar-sm" title="{{ current_user.name }}">{{ iniciais }}</div>
