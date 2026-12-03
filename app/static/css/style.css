@@ -872,8 +872,14 @@ body:has(dialog[open]) { overflow: hidden; }
 
 .input-plain { padding-left: 16px; }
 textarea.input { resize: none; font-family: inherit; line-height: 1.5; }
-.input[type="date"]::-webkit-calendar-picker-indicator { margin-right: 10px; cursor: pointer; }
-.input[type="date"] { padding-right: 12px; }
+.input[type="date"] {
+  padding-right: 38px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2364758B' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+}
+.input[type="date"]::-webkit-calendar-picker-indicator { margin-right: 14px; opacity: 0; cursor: pointer; }
+[data-theme="dark"] .input[type="date"] { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23D0D6F0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); }
 .input:is(select) {
   padding-right: 38px;
   appearance: none;
