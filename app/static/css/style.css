@@ -892,6 +892,7 @@ textarea.input { resize: none; font-family: inherit; line-height: 1.5; }
 .team-student-info { min-width: 0; overflow-wrap: anywhere; }
 .team-student-info .page-sub { overflow-wrap: anywhere; }
 .team-student-row form { flex: 0 0 auto; }
+.team-invite-description { margin-bottom: 8px; }
 .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 @media (max-width: 480px) {
   .form-row { grid-template-columns: 1fr; }

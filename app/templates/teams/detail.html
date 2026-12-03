@@ -15,7 +15,7 @@
   {% if not turma.archived_at %}
   <section class="card" style="padding:24px; margin-bottom:20px;">
     <h3>Convidar estudantes</h3>
-    <p class="page-sub">Comece a digitar para encontrar estudantes cadastrados.</p>
+    <p class="page-sub team-invite-description">Comece a digitar para encontrar estudantes cadastrados.</p>
     <form method="POST" action="{{ url_for('convidar_alunos_turma', team_id=turma.id) }}" class="form">
       {{ formulario_acao.hidden_tag() }}
       <div class="team-email-autocomplete" data-suggestions-url="{{ url_for('sugestoes_estudantes_turma', team_id=turma.id) }}">
