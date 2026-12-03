@@ -15,7 +15,7 @@
   {% if not turma.archived_at %}
   <section class="card" style="padding:24px; margin-bottom:20px;">
     <h3>Convidar estudantes</h3>
-    <p class="page-sub">Comece a digitar para encontrar estudantes cadastrados. Você também pode informar e-mails que ainda não têm conta; eles receberão um convite pendente.</p>
+    <p class="page-sub">Comece a digitar para encontrar estudantes cadastrados.</p>
     <form method="POST" action="{{ url_for('convidar_alunos_turma', team_id=turma.id) }}" class="form">
       {{ formulario_acao.hidden_tag() }}
       <label for="emails">E-mails dos estudantes</label>
@@ -43,8 +43,8 @@
     <h3>Estudantes</h3>
     {% if alunos %}<div class="task-list">
       {% for aluno in alunos %}
-      <article class="card" style="padding:16px; display:flex; align-items:center; justify-content:space-between; gap:16px;">
-        <div><strong>{{ aluno.name }}</strong><div class="page-sub">{{ aluno.email }}</div></div>
+      <article class="card team-student-row">
+        <div class="team-student-info"><strong>{{ aluno.name }}</strong><div class="page-sub">{{ aluno.email }}</div></div>
         <form method="POST" action="{{ url_for('remover_aluno_turma', team_id=turma.id, student_id=aluno.id) }}" onsubmit="return confirm('Remover este estudante? O histórico será preservado.');">
           {{ formulario_acao.hidden_tag() }}<button class="btn btn-soft" type="submit">Remover</button>
         </form>

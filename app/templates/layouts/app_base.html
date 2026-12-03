@@ -24,6 +24,15 @@
     ('ranking',    'trophy',           'Ranking'),
   ] %}
 {% endif %}
+{% if current_user.get_id().startswith('professor:') %}
+  {% set mobile_nav_items = nav_items %}
+{% else %}
+  {% set mobile_nav_items = [
+    ('turmas', 'users', 'Turmas'),
+    ('tarefas', 'check-square', 'Tarefas'),
+    ('fisica', 'atom', 'Física'),
+  ] %}
+{% endif %}
 
 {% set partes = current_user.name.split() %}
 {% set iniciais = (partes[0][0] ~ (partes[-1][0] if partes|length > 1 else ''))|upper %}
@@ -107,9 +116,9 @@
       {% block content %}{% endblock %}
     </main>
 
-    {# Navegação inferior (mobile): 5 itens principais + "Mais" #}
+    {# Navegação inferior (mobile): atalhos principais por perfil + acesso a "Mais" #}
     <nav class="bottomnav" aria-label="Menu principal (mobile)">
-      {% for endpoint, icone, rotulo in nav_items[:5] %}
+      {% for endpoint, icone, rotulo in mobile_nav_items %}
         {% if endpoint %}
           <a class="bottomnav-item{% if request.endpoint == endpoint or (endpoint == 'fisica' and request.endpoint in ['topico_fisica', 'responder_simulado']) or (endpoint == 'gerenciar_conteudos' and request.endpoint in ['editar_conteudo_fisica', 'gerenciar_materiais_fisica', 'remover_material_fisica', 'gerenciar_simulados_fisica', 'editar_simulado_fisica', 'editar_questao_simulado']) %} is-active{% endif %}" href="{{ url_for(endpoint) }}">
             {{ icon(icone, 22) }}<span>{{ rotulo }}</span>

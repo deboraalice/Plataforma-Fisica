@@ -872,11 +872,30 @@ body:has(dialog[open]) { overflow: hidden; }
 
 .input-plain { padding-left: 16px; }
 textarea.input { resize: none; font-family: inherit; line-height: 1.5; }
+.input[type="date"]::-webkit-calendar-picker-indicator { margin-right: 10px; cursor: pointer; }
+.input[type="date"] { padding-right: 12px; }
+.input:is(select) {
+  padding-right: 38px;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2364758B' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+}
+[data-theme="dark"] .input:is(select) { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23D0D6F0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); }
+.team-student-row { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: 16px; padding: 16px; }
+.team-student-info { min-width: 0; overflow-wrap: anywhere; }
+.team-student-info .page-sub { overflow-wrap: anywhere; }
+.team-student-row form { flex: 0 0 auto; }
 .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 @media (max-width: 480px) {
   .form-row { grid-template-columns: 1fr; }
   .task { flex-wrap: wrap; }
   .task-actions { margin-left: auto; }
+  .team-student-row { align-items: stretch; flex-direction: column; gap: 12px; }
+  .team-student-row form, .team-student-row .btn { width: 100%; }
+  .modal-content { padding: 18px; }
+  .modal-footer { flex-direction: column-reverse; }
+  .modal-footer .btn { width: 100%; }
 }
 
 
@@ -1675,7 +1694,7 @@ textarea#prompt:not(:placeholder-shown) { padding-top: 12px; text-align: left; }
 /* 14. METAS GLOBAIS ----------------------------------------------------- */
 .gm-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
   gap: 16px;
 }
 .gm {
