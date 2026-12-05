@@ -59,6 +59,8 @@ from app.services.TeamService import TeamService
 from app.services.GoogleClassroomService import GoogleClassroomService, GoogleClassroomError
 from app.services.RankingService import RankingService
 from app.timeutils import agora_utc, para_local
+from app.forms.account_form import ChangePasswordForm, DeleteAccountForm
+from app.services.AccountService import AccountService, AccountError
 
 
 @app.route("/")
@@ -1770,3 +1772,89 @@ def api_enviar_respostas_quiz(attempt_id):
 
     resultado["points_total"] = PointsService.total(current_user.id)
     return jsonify(ok=True, result=resultado)
+
+# ---------------------------------------------------------------------------
+# Configurações: acessibilidade, senha e exclusão de conta
+# ---------------------------------------------------------------------------
+
+@app.context_processor
+def injetar_acessibilidade():
+    """Disponibiliza o modo salvo no banco para o <html> do base.html."""
+    if current_user.is_authenticated:
+        return {"a11y_modo": AccountService.modo_do_usuario(current_user._get_current_object())}
+    return {"a11y_modo": ""}
+
+
+def _pagina_configuracoes(formulario_senha=None, formulario_exclusao=None, abrir_exclusao=False):
+    usuario = current_user._get_current_object()
+    return render_template(
+        "settings/index.html",
+        modos=AccountService.MODOS,
+        modo_atual=AccountService.modo_do_usuario(usuario),
+        tem_senha=bool(usuario.password_hash),
+        formulario_senha=formulario_senha or ChangePasswordForm(prefix="senha"),
+        formulario_exclusao=formulario_exclusao or DeleteAccountForm(prefix="excluir"),
+        abrir_exclusao=abrir_exclusao,
+    )
+
+
+@app.route("/configuracoes")
+@login_required
+def configuracoes():
+    return _pagina_configuracoes()
+
+
+@app.route("/api/configuracoes/acessibilidade", methods=["POST"])
+def api_salvar_acessibilidade():
+    if not current_user.is_authenticated:
+        return jsonify(ok=False, error="Sessão expirada. Faça login novamente."), 401
+    dados = request.get_json(silent=True)
+    if not isinstance(dados, dict):
+        return jsonify(ok=False, error="Envie os dados em formato JSON."), 400
+    try:
+        modo = AccountService.salvar_modo_acessibilidade(
+            current_user._get_current_object(), dados.get("modo")
+        )
+    except AccountError as erro:
+        return jsonify(ok=False, error=str(erro)), 400
+    return jsonify(ok=True, modo=modo)
+
+
+@app.route("/configuracoes/senha", methods=["POST"])
+@login_required
+def alterar_senha():
+    usuario = current_user._get_current_object()
+    formulario = ChangePasswordForm(prefix="senha")
+    if formulario.validate_on_submit():
+        try:
+            AccountService.alterar_senha(
+                usuario, formulario.senha_atual.data, formulario.nova_senha.data
+            )
+        except AccountError as erro:
+            formulario.senha_atual.errors = list(formulario.senha_atual.errors) + [str(erro)]
+        else:
+            flash("Senha alterada com sucesso.", "success")
+            return redirect(url_for("configuracoes"))
+    return _pagina_configuracoes(formulario_senha=formulario)
+
+
+@app.route("/configuracoes/excluir-conta", methods=["POST"])
+@login_required
+def excluir_conta():
+    usuario = current_user._get_current_object()
+    formulario = DeleteAccountForm(prefix="excluir")
+    if formulario.validate_on_submit():
+        try:
+            AccountService.excluir_conta(usuario, formulario.senha.data)
+        except AccountError as erro:
+            formulario.senha.errors = list(formulario.senha.errors) + [str(erro)]
+        except SQLAlchemyError:
+            db.session.rollback()
+            current_app.logger.exception("Falha ao excluir conta")
+            flash("Não foi possível excluir a conta. Tente novamente.", "danger")
+            return redirect(url_for("configuracoes"))
+        else:
+            logout_user()
+            flash("Sua conta foi excluída permanentemente.", "info")
+            return redirect(url_for("login"))
+    return _pagina_configuracoes(formulario_exclusao=formulario, abrir_exclusao=True)

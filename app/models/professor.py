@@ -10,6 +10,11 @@ class Professor(UserMixin, db.Model):
 
     matricula_suap = db.Column(db.String(32), index=True, unique=True, nullable=True)
 
+    # Modo de acessibilidade visual escolhido em Configurações.
+    acessibilidade_modo = db.Column(
+        db.String(24), nullable=False, default="padrao", server_default="padrao"
+    )
+
     teams = db.relationship('Team', backref='professor', lazy='dynamic')
 
     def set_password(self, password):
@@ -23,5 +28,5 @@ class Professor(UserMixin, db.Model):
     def get_id(self):
         return f"professor:{self.id}"
 
-    def _repr_(self):
+    def __repr__(self):
         return f"<Professor {self.email}>"

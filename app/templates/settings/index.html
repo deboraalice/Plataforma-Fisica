@@ -5,69 +5,159 @@
 {% block page_title %}Configurações{% endblock %}
 
 {% block content %}
-<div class="animate-fadeIn">
+<div class="settings-page animate-fadeIn" data-a11y-settings
+     data-save-url="{{ url_for('api_salvar_acessibilidade') }}">
+
   <div class="page-header">
     <div>
       <h2 class="page-title">Configurações</h2>
-      <p class="page-sub">Gerencie seu vínculo com uma turma.</p>
+      <p class="page-sub">Ajuste a aparência da plataforma e gerencie sua conta.</p>
     </div>
   </div>
 
-  {% if turma_atual %}
-  <section class="card" style="padding:24px; margin-bottom:24px;">
-    <h3 style="margin-bottom:8px;">Sua turma</h3>
-    <p style="font-size:20px; font-weight:700;">{{ turma_atual.nome }}</p>
-    <p class="page-sub">Professor(a): {{ turma_atual.professor.name }}</p>
-    <div class="hint hint-info" style="margin:16px 0;">
-      {{ icon('info', 16) }}
-      <span>Ao participar da turma, seu professor poderá acompanhar sua atividade e seu desempenho na plataforma.</span>
-    </div>
-    <form method="POST" action="{{ url_for('sair_de_turma') }}" onsubmit="return confirm('Sair desta turma? Seu histórico de vínculo será preservado.');">
-      {{ formulario_sair.hidden_tag() }}
-      <button type="submit" class="btn btn-soft">Sair da turma</button>
-    </form>
-  </section>
-  {% else %}
-  <section class="card" style="padding:24px; margin-bottom:24px;">
-    <h3 style="margin-bottom:8px;">Entrar em uma turma</h3>
-    <p class="page-sub" style="margin-bottom:16px;">Digite o código recebido do professor. Você poderá conferir a turma antes de confirmar.</p>
-    <form method="POST" action="{{ url_for('entrar_em_turma') }}" class="form" novalidate>
-      {{ formulario.hidden_tag() }}
-      {{ field(formulario.code, 'clipboard-list', placeholder='Ex.: A1B2C3', extra={'autocapitalize': 'characters', 'maxlength': '6'}) }}
-      <button type="submit" class="btn btn-primary" name="stage" value="preview">Verificar código</button>
-    </form>
+  {# ================= 1. Acessibilidade e aparência ================= #}
+  <section class="card settings-section" aria-labelledby="sec-acessibilidade">
+    <h3 id="sec-acessibilidade">Acessibilidade e aparência</h3>
+    <p class="page-sub">
+      Escolha o modo que deixa a leitura mais confortável. A mudança vale para todo o site e para os
+      vídeos incorporados, e fica salva na sua conta para qualquer dispositivo.
+    </p>
 
-    {% if preview_team %}
-    <div class="hint hint-info" style="margin-top:20px;">
-      {{ icon('info', 16) }}
-      <span>Você está prestes a entrar em <strong>{{ preview_team.nome }}</strong>, da professora ou professor <strong>{{ preview_team.professor.name }}</strong>. Ao entrar, essa pessoa poderá acompanhar sua atividade na plataforma.</span>
-    </div>
-    <form method="POST" action="{{ url_for('entrar_em_turma') }}" style="margin-top:16px;">
-      {{ formulario.hidden_tag() }}
-      <input type="hidden" name="code" value="{{ preview_team.access_code }}">
-      <button type="submit" class="btn btn-primary" name="stage" value="confirmar">Confirmar entrada</button>
-    </form>
-    {% endif %}
+    <fieldset class="a11y-options">
+      <legend class="sr-only">Modo de exibição</legend>
+      {% for chave, info in modos.items() %}
+      <label class="a11y-option">
+        <input type="radio" name="a11y_modo" value="{{ chave }}"{% if chave == modo_atual %} checked{% endif %}>
+        <span class="a11y-preview a11y-preview-{{ chave }}" aria-hidden="true">Aa</span>
+        <span class="a11y-option-text">
+          <strong>{{ info.rotulo }}</strong>
+          <small>{{ info.descricao }}</small>
+        </span>
+        <span class="a11y-badge">{{ icon('check-circle', 14) }} Ativo</span>
+      </label>
+      {% endfor %}
+    </fieldset>
+    <p class="page-sub a11y-status" data-a11y-status role="status" aria-live="polite"></p>
   </section>
-  {% endif %}
 
-  <section class="card" style="padding:24px;">
-    <h3 style="margin-bottom:16px;">Histórico de turmas</h3>
-    {% if historico_turmas %}
-      <div class="task-list">
-        {% for vinculo in historico_turmas %}
-        <div class="card" style="padding:16px;">
-          <strong>{{ vinculo.team.nome }}</strong>
-          <div class="page-sub">
-            {% if vinculo.joined_at %}Desde {{ para_local(vinculo.joined_at).strftime('%d/%m/%Y') }}{% else %}Vínculo anterior ao histórico disponível{% endif %}
-            {% if vinculo.left_at %} · Até {{ para_local(vinculo.left_at).strftime('%d/%m/%Y') }}{% else %} · Atual{% endif %}
-          </div>
+  {# ================= 2. Conta e segurança ================= #}
+  <section class="card settings-section" aria-labelledby="sec-conta">
+    <h3 id="sec-conta">Conta e segurança</h3>
+    <p class="page-sub">Conta: {{ current_user.email }}</p>
+
+    <div class="settings-block">
+      <h4>Redefinir senha</h4>
+      {% if tem_senha %}
+      <form method="POST" action="{{ url_for('alterar_senha') }}" class="form" novalidate data-loading-form>
+        {{ formulario_senha.hidden_tag() }}
+        {{ field(formulario_senha.senha_atual, 'lock', placeholder='Sua senha atual', autocomplete='current-password', toggle=True) }}
+        {{ field(formulario_senha.nova_senha, 'lock', placeholder='Mínimo 6 caracteres', autocomplete='new-password', toggle=True) }}
+        {{ field(formulario_senha.confirmar_senha, 'lock', placeholder='Repita a nova senha', autocomplete='new-password', toggle=True) }}
+        <div>
+          <button type="submit" class="btn btn-primary" data-loading-text="Salvando...">Alterar senha</button>
         </div>
-        {% endfor %}
+      </form>
+      {% else %}
+      <div class="hint hint-info">
+        {{ icon('info', 16) }}
+        <span>Sua conta usa o login do SUAP, então a senha é gerenciada por lá.</span>
       </div>
-    {% else %}
-      <p class="page-sub">Seu histórico aparecerá aqui quando você entrar em uma turma.</p>
-    {% endif %}
+      {% endif %}
+    </div>
+
+    <div class="settings-block">
+      <h4>Excluir conta</h4>
+      <p class="page-sub">
+        O encerramento é permanente: seus dados, pontos e histórico são apagados e não podem ser recuperados.
+      </p>
+      <button type="button" class="btn btn-danger" style="margin-top:12px;" data-open-delete>
+        {{ icon('trash', 16) }} Excluir minha conta
+      </button>
+    </div>
   </section>
+
+  {# ---- Modal: confirmar exclusão da conta ---- #}
+  <dialog class="modal" data-modal="delete-account" aria-labelledby="delete-account-title"
+          {% if abrir_exclusao %}data-open-on-load{% endif %}>
+    <form class="modal-content" method="POST" action="{{ url_for('excluir_conta') }}" novalidate>
+      {{ formulario_exclusao.hidden_tag() }}
+      <div class="modal-header">
+        <h3 id="delete-account-title">Excluir conta?</h3>
+        <button type="button" class="icon-btn" data-close aria-label="Fechar">{{ icon('x', 18) }}</button>
+      </div>
+      <div class="alert alert-danger" role="alert">
+        {{ icon('alert-triangle', 16, 'alert-icon') }}
+        <span>Esta ação é definitiva e não pode ser desfeita.</span>
+      </div>
+      <div class="form">
+        {% if tem_senha %}
+        {{ field(formulario_exclusao.senha, 'lock', placeholder='Sua senha', autocomplete='current-password', toggle=True) }}
+        {% endif %}
+        {{ field(formulario_exclusao.confirmacao, 'alert-triangle', placeholder='EXCLUIR', autocomplete='off') }}
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-soft" data-close>Cancelar</button>
+        <button type="submit" class="btn btn-danger">Excluir definitivamente</button>
+      </div>
+    </form>
+  </dialog>
 </div>
+{% endblock %}
+
+{% block scripts %}
+{# auth.js traz o botão de mostrar/ocultar senha e o estado de carregamento dos formulários #}
+<script src="{{ url_for('static', filename='js/auth.js') }}"></script>
+<script>
+(function () {
+  'use strict';
+  var raiz = document.querySelector('[data-a11y-settings]');
+  if (!raiz) return;
+  var urlSalvar = raiz.dataset.saveUrl;
+  var status = raiz.querySelector('[data-a11y-status]');
+
+  function aplicarModo(modo) {
+    if (window.FF && window.FF.a11y) {
+      window.FF.a11y.aplicar(modo);
+      window.FF.a11y.guardarLocal(modo);
+    } else {
+      // plano B: aplica direto no <html> se o script do base.html não carregou
+      var html = document.documentElement;
+      if (modo === 'padrao') html.removeAttribute('data-a11y');
+      else html.setAttribute('data-a11y', modo);
+      try { localStorage.setItem('ff-a11y', modo); } catch (e) {}
+    }
+  }
+
+  raiz.querySelectorAll('input[name="a11y_modo"]').forEach(function (radio) {
+    radio.addEventListener('change', function () {
+      var modo = radio.value;
+      aplicarModo(modo);
+      status.textContent = 'Modo aplicado: ' +
+        (document.documentElement.getAttribute('data-a11y') || 'padrao') + '. Salvando...';
+
+      window.FF.api('POST', urlSalvar, { modo: modo }).then(function (res) {
+        if (res.ok) {
+          status.textContent = 'Preferência salva na sua conta. Ela será usada em qualquer dispositivo.';
+          window.FF.toast('Modo de exibição salvo.', 'success');
+        } else {
+          status.textContent = 'O modo foi aplicado neste navegador, mas não foi possível salvá-lo na conta.';
+          window.FF.toast(res.data.error || 'Não foi possível salvar o modo de exibição.', 'danger');
+        }
+      });
+    });
+  });
+
+  /* ---- Exclusão de conta ---- */
+  var dialogo = document.querySelector('[data-modal="delete-account"]');
+  if (!dialogo) return;
+  document.querySelectorAll('[data-open-delete]').forEach(function (b) {
+    b.addEventListener('click', function () { dialogo.showModal(); });
+  });
+  dialogo.querySelectorAll('[data-close]').forEach(function (b) {
+    b.addEventListener('click', function () { dialogo.close(); });
+  });
+  dialogo.addEventListener('click', function (e) { if (e.target === dialogo) dialogo.close(); });
+  if (dialogo.hasAttribute('data-open-on-load')) dialogo.showModal();
+})();
+</script>
 {% endblock %}

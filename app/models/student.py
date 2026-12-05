@@ -12,6 +12,12 @@ class Student(UserMixin, db.Model):
 
     is_if = db.Column(db.Boolean, default=False, nullable=False)
 
+    # Modo de acessibilidade visual escolhido em Configurações
+    # (padrao, contraste-escuro, contraste-claro, cinza, protanopia, ...).
+    acessibilidade_modo = db.Column(
+        db.String(24), nullable=False, default="padrao", server_default="padrao"
+    )
+
     team_id = db.Column(db.Integer, db.ForeignKey('team.id'), nullable=True)
 
     def set_password(self, password):

@@ -48,6 +48,21 @@ from app.simulators import simulators
 app.register_blueprint(simulators)
 
 
+def _upgrade_accessibility_schema():
+    """Adiciona a preferência de acessibilidade a bancos já existentes."""
+    inspector = inspect(db.engine)
+    for tabela in ("student", "professor"):
+        if tabela not in inspector.get_table_names():
+            continue
+        colunas = {c["name"] for c in inspector.get_columns(tabela)}
+        if "acessibilidade_modo" not in colunas:
+            db.session.execute(text(
+                f"ALTER TABLE {tabela} ADD COLUMN acessibilidade_modo "
+                "VARCHAR(24) NOT NULL DEFAULT 'padrao'"
+            ))
+    db.session.commit()
+
+
 def _upgrade_physics_topic_schema():
     """Acrescenta campos de apresentação aos tópicos já existentes."""
     inspector = inspect(db.engine)
@@ -223,6 +238,7 @@ def _backfill_resource_team_targets():
 if not _is_flask_db_command:
     with app.app_context():
         db.create_all()
+        _upgrade_accessibility_schema()
         _upgrade_physics_topic_schema()
         _upgrade_physics_resource_file_schema()
         _upgrade_quiz_image_schema()
