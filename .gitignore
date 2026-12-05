@@ -1,7 +1,18 @@
+# Ambiente virtual
 venv/
+.venv/
 __pycache__/
+
+# Variáveis de ambiente
 .env
+.env.*
+!.env.example
+
+# Python
 *.pyc
+*.pyo
+
+# Instância local
 instance/
 
 # Bancos de dados locais e arquivos auxiliares

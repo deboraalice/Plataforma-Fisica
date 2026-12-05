@@ -18,6 +18,8 @@
   --primary-light: #818CF8;
   --primary-dark: #3730A3;
   --primary-soft: #EEF2FF;
+  --primary-fg: #4F46E5;
+  --error-fg: #EF4444;
   --cyan: #06B6D4;
   --amber: #F59E0B;
   --amber-soft: #FEF3C7;
@@ -59,13 +61,17 @@
 [data-theme="dark"] {
   --bg: #0F0E2A;
   --card: #1E1B4B;
-  --border: #312E81;
+  --border: #3F3C99;
   --text: #E0E7FF;
-  --muted: #A5B4FC;
-  --subtle: #818CF8;
+  --muted: #D0D6F0;      /* era #A5B4FC */
+  --subtle: #B4BCE0;     /* era #818CF8 */
   --label: #C7D2FE;
-  --nav-text: #A5B4FC;
+  --nav-text: #D0D6F0;   /* era #A5B4FC */
   --primary-soft: #312E81;
+  --primary-fg: #C7D2FE;
+  --error-fg: #FCA5A5;
+  --amber-soft: rgba(245, 158, 11, 0.16);
+  --amber-text: #FCD34D;
   color-scheme: dark;
 }
 
@@ -866,11 +872,37 @@ body:has(dialog[open]) { overflow: hidden; }
 
 .input-plain { padding-left: 16px; }
 textarea.input { resize: none; font-family: inherit; line-height: 1.5; }
+.input[type="date"] {
+  padding-right: 38px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2364758B' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+}
+.input[type="date"]::-webkit-calendar-picker-indicator { margin-right: 14px; opacity: 0; cursor: pointer; }
+[data-theme="dark"] .input[type="date"] { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23D0D6F0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); }
+.input:is(select) {
+  padding-right: 38px;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2364758B' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+}
+[data-theme="dark"] .input:is(select) { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23D0D6F0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); }
+.team-student-row { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: 16px; padding: 16px; }
+.team-student-info { min-width: 0; overflow-wrap: anywhere; }
+.team-student-info .page-sub { overflow-wrap: anywhere; }
+.team-student-row form { flex: 0 0 auto; }
+.team-invite-description { margin-bottom: 8px; }
 .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 @media (max-width: 480px) {
   .form-row { grid-template-columns: 1fr; }
   .task { flex-wrap: wrap; }
   .task-actions { margin-left: auto; }
+  .team-student-row { align-items: stretch; flex-direction: column; gap: 12px; }
+  .team-student-row form, .team-student-row .btn { width: 100%; }
+  .modal-content { padding: 18px; }
+  .modal-footer { flex-direction: column-reverse; }
+  .modal-footer .btn { width: 100%; }
 }
 
 
@@ -1669,7 +1701,7 @@ textarea#prompt:not(:placeholder-shown) { padding-top: 12px; text-align: left; }
 /* 14. METAS GLOBAIS ----------------------------------------------------- */
 .gm-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
   gap: 16px;
 }
 .gm {
@@ -1988,6 +2020,7 @@ textarea#prompt:not(:placeholder-shown) { padding-top: 12px; text-align: left; }
 .student-classroom-item .btn { display: inline-flex; width: fit-content; align-items: center; gap: 7px; margin-top: 10px; }
 .student-classroom-empty { display: flex; align-items: center; gap: 10px; padding: 17px 18px; border: 1px dashed var(--border); border-radius: var(--radius-md); color: var(--muted); }
 .student-classroom-empty p { margin: 0; }
+.google-course-confirm-form { margin-top: 16px; }
 
 @media (max-width: 560px) {
   .student-classroom-header { align-items: flex-start; padding: 17px; }

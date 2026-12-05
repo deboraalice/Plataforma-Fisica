@@ -15,14 +15,13 @@
   {% if not turma.archived_at %}
   <section class="card" style="padding:24px; margin-bottom:20px;">
     <h3>Convidar estudantes</h3>
-    <p class="page-sub">Comece a digitar para encontrar estudantes cadastrados. Você também pode informar e-mails que ainda não têm conta; eles receberão um convite pendente.</p>
+    <p class="page-sub team-invite-description">Comece a digitar para encontrar estudantes cadastrados.</p>
     <form method="POST" action="{{ url_for('convidar_alunos_turma', team_id=turma.id) }}" class="form">
       {{ formulario_acao.hidden_tag() }}
-      <label for="emails">E-mails dos estudantes</label>
       <div class="team-email-autocomplete" data-suggestions-url="{{ url_for('sugestoes_estudantes_turma', team_id=turma.id) }}">
         <div class="team-email-entry" id="email-entry">
           <div class="team-email-chips" id="email-chips" aria-live="polite"></div>
-          <input id="emails" type="text" autocomplete="off" placeholder="Digite um nome ou e-mail..."
+          <input id="emails" type="text" autocomplete="off" aria-label="E-mails dos estudantes" placeholder="Digite um nome ou e-mail..."
             aria-autocomplete="list" aria-controls="email-suggestions" aria-expanded="false">
         </div>
         <div id="email-suggestions" class="team-email-suggestions" role="listbox" aria-label="Estudantes cadastrados" hidden></div>
@@ -39,12 +38,12 @@
     {% else %}<p class="page-sub">Não há convites pendentes.</p>{% endif %}
   </section>
 
-  <section class="card" style="padding:24px; margin-bottom:20px;">
+  <section class="card" style="padding:24px; margin-bottom:36px;">
     <h3>Estudantes</h3>
     {% if alunos %}<div class="task-list">
       {% for aluno in alunos %}
-      <article class="card" style="padding:16px; display:flex; align-items:center; justify-content:space-between; gap:16px;">
-        <div><strong>{{ aluno.name }}</strong><div class="page-sub">{{ aluno.email }}</div></div>
+      <article class="card team-student-row">
+        <div class="team-student-info"><strong>{{ aluno.name }}</strong><div class="page-sub">{{ aluno.email }}</div></div>
         <form method="POST" action="{{ url_for('remover_aluno_turma', team_id=turma.id, student_id=aluno.id) }}" onsubmit="return confirm('Remover este estudante? O histórico será preservado.');">
           {{ formulario_acao.hidden_tag() }}<button class="btn btn-soft" type="submit">Remover</button>
         </form>

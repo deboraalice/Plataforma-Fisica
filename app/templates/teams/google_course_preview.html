@@ -11,7 +11,7 @@
     <h2 class="page-title">{{ course.name }}{% if course.section %} · {{ course.section }}{% endif %}</h2>
     {% if course.description %}<p class="page-sub">{{ course.description }}</p>{% endif %}
     <p class="page-sub">{{ roster|length }} estudante(s) na lista do Google Sala de Aula. Após confirmar, a turma será criada no FísicaFlow e convites serão registrados para os e-mails disponíveis.</p>
-    <form method="POST">
+    <form method="POST" class="google-course-confirm-form">
       {{ formulario_acao.hidden_tag() }}
       <button class="btn btn-primary" type="submit">Confirmar importação</button>
       <a class="btn btn-soft" href="{{ url_for('importar_turmas_google') }}">Cancelar</a>
