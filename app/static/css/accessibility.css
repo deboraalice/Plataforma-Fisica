@@ -26,11 +26,15 @@
 .task-due.is-overdue, .goal-due.is-overdue { text-decoration: underline; }
 
 /* 2. FILTROS ------------------------------------------------------------- */
-/* O filtro no <html> vale para a página toda, inclusive os <iframe> do YouTube. */
+/* Usam só funções de filtro do CSS no <html>: elas alcançam a página inteira e
+   também os <iframe> do YouTube (filtros SVG url(#...) não alcançam, em Chrome/Edge).
+   Os valores de daltonismo são uma aproximação por hue-rotate + saturate da correção
+   (daltonização) que desloca as diferenças de vermelho/verde (ou azul/amarelo)
+   para canais que a pessoa distingue melhor. */
 html[data-a11y="cinza"] { filter: grayscale(1); }
-html[data-a11y="protanopia"] { filter: url(#ff-protanopia); }
-html[data-a11y="deuteranopia"] { filter: url(#ff-deuteranopia); }
-html[data-a11y="tritanopia"] { filter: url(#ff-tritanopia); }
+html[data-a11y="protanopia"] { filter: hue-rotate(-10deg) saturate(1.3); }
+html[data-a11y="deuteranopia"] { filter: hue-rotate(-10deg) saturate(1.35); }
+html[data-a11y="tritanopia"] { filter: hue-rotate(12deg) saturate(1.15); }
 
 /* 3. ALTO CONTRASTE: TOKENS --------------------------------------------- */
 html[data-a11y="contraste-escuro"] {
