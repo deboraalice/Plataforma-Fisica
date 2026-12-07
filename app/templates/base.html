@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-BR"{% if a11y_modo %} data-a11y-server="{{ a11y_modo }}"{% endif %}>
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -11,9 +11,64 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/accessibility.css') }}">
   {% block head %}{% endblock %}
+  {# Modo de acessibilidade: inline para rodar antes da página aparecer e não depender de outro arquivo. #}
+  <script>
+  (function () {
+    var CHAVE = 'ff-a11y';
+    var VALIDOS = ['padrao', 'contraste-escuro', 'contraste-claro', 'cinza',
+                   'protanopia', 'deuteranopia', 'tritanopia'];
+    var root = document.documentElement;
+    var forcouTema = false, temaAnterior = null;
+
+    function aplicar(modo) {
+      if (VALIDOS.indexOf(modo) < 0) modo = 'padrao';
+      var forcado = modo === 'contraste-escuro' ? 'dark'
+                  : modo === 'contraste-claro' ? 'light' : null;
+      if (forcado) {
+        if (!forcouTema) { temaAnterior = root.getAttribute('data-theme'); forcouTema = true; }
+        root.setAttribute('data-theme', forcado);
+      } else if (forcouTema) {
+        if (temaAnterior) root.setAttribute('data-theme', temaAnterior);
+        else root.removeAttribute('data-theme');
+        forcouTema = false;
+      }
+      if (modo === 'padrao') root.removeAttribute('data-a11y');
+      else root.setAttribute('data-a11y', modo);
+    }
+    function guardarLocal(modo) {
+      try { localStorage.setItem(CHAVE, modo); } catch (e) {}
+    }
+
+    var FF = window.FF = window.FF || {};
+    FF.a11y = { aplicar: aplicar, guardarLocal: guardarLocal, modos: VALIDOS };
+
+    var modo = root.getAttribute('data-a11y-server');
+    try {
+      if (modo) localStorage.setItem(CHAVE, modo);
+      else modo = localStorage.getItem(CHAVE);
+    } catch (e) {}
+    aplicar(modo || 'padrao');
+  })();
+  </script>
 </head>
 <body>
+  {# Filtros de correção para daltonismo (usados por css/accessibility.css). #}
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+    <defs>
+      <filter id="ff-protanopia" color-interpolation-filters="sRGB">
+        <feColorMatrix type="matrix" values="1 0 0 0 0  -0.2549 1.2549 0 0 0  0.3031 -0.5451 1.242 0 0  0 0 0 1 0"/>
+      </filter>
+      <filter id="ff-deuteranopia" color-interpolation-filters="sRGB">
+        <feColorMatrix type="matrix" values="1 0 0 0 0  -0.4375 1.4375 0 0 0  0.2625 -0.5625 1.3 0 0  0 0 0 1 0"/>
+      </filter>
+      <filter id="ff-tritanopia" color-interpolation-filters="sRGB">
+        <feColorMatrix type="matrix" values="1.05 -0.3825 0.3325 0 0  0 1.2345 -0.2345 0 0  0 0 1 0 0  0 0 0 1 0"/>
+      </filter>
+    </defs>
+  </svg>
+
   {#
     Esta é a base de TODAS as páginas. Ela só cuida do <head>, fontes e CSS.
     Cada página deve estender um dos layouts:
