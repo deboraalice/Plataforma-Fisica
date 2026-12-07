@@ -872,6 +872,15 @@ body:has(dialog[open]) { overflow: hidden; }
 
 .input-plain { padding-left: 16px; }
 textarea.input { resize: none; font-family: inherit; line-height: 1.5; }
+textarea#description.input {
+  min-height: 104px;
+  padding: 16px 44px;
+  resize: vertical;
+  text-align: center;
+  line-height: 1.6;
+}
+textarea#description.input::placeholder { text-align: center; }
+.field:has(textarea#description) .input-icon { top: 19px; transform: none; }
 .input[type="date"] {
   padding-right: 38px;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2364758B' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
@@ -1752,6 +1761,33 @@ textarea#prompt:not(:placeholder-shown) { padding-top: 12px; text-align: left; }
 .gm-tiers li.is-done { background: #D1FAE5; color: #047857; }
 [data-theme="dark"] .gm-tiers li.is-done { background: #064E3B; color: #6EE7B7; }
 /* Sugestões de estudantes no convite para turmas */
+.team-picker { position: relative; width: 100%; }
+.team-picker > select[data-team-picker] { display: none; }
+.team-picker-entry {
+  display: flex; min-height: 52px; align-items: center; flex-wrap: wrap; gap: 7px;
+  padding: 8px 10px; border: 1px solid var(--border, #d9deea); border-radius: 12px;
+  background: var(--card); transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+.team-picker-entry:focus-within { border-color: var(--primary, #5145e5); box-shadow: 0 0 0 3px rgb(81 69 229 / 12%); }
+.team-picker-chips { display: contents; }
+.team-picker-chip {
+  display: inline-flex; max-width: 100%; align-items: center; gap: 5px; padding: 5px 8px 5px 11px;
+  border: 1px solid var(--border, #d9deea); border-radius: 999px; background: var(--primary-soft);
+  color: var(--text, #182237); font-size: .9rem;
+}
+.team-picker-chip > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.team-picker-chip button { border: 0; background: transparent; color: var(--muted); font-size: 18px; cursor: pointer; }
+.team-picker-search { min-width: min(220px, 70%); min-height: 32px; flex: 1 1 170px; padding: 4px 6px; border: 0; outline: 0; background: transparent; color: var(--text); font: inherit; box-shadow: none; }
+.team-picker-search:focus { border: 0; outline: 0; box-shadow: none; }
+.team-picker-toggle { align-self: stretch; padding: 0 8px; border: 0; background: transparent; color: var(--muted); font-size: 21px; cursor: pointer; }
+.team-picker-options { position: absolute; z-index: 30; top: calc(100% + 6px); left: 0; right: 0; max-height: 260px; overflow: auto; padding: 5px; border: 1px solid var(--border); border-radius: 12px; background: var(--card); box-shadow: 0 12px 28px rgb(15 23 42 / 18%); }
+.team-picker-option { display: flex; width: 100%; align-items: center; gap: 10px; padding: 10px; border: 0; border-radius: 8px; background: transparent; color: var(--text); text-align: left; font: inherit; cursor: pointer; }
+.team-picker-option:hover, .team-picker-option:focus-visible { background: var(--primary-soft); outline: none; }
+.team-picker-option.is-selected { color: var(--primary); font-weight: 600; }
+.team-picker-check { display: grid; width: 18px; height: 18px; flex: 0 0 18px; place-items: center; border: 1px solid var(--border); border-radius: 5px; }
+.team-picker-option.is-selected .team-picker-check { border-color: var(--primary); background: var(--primary); color: white; font-size: 12px; }
+.team-picker-empty { margin: 0; padding: 12px; color: var(--muted); font-size: .9rem; }
+.team-picker-hint { margin: 6px 2px 0; color: var(--muted); font-size: .82rem; }
 .team-email-autocomplete {
   position: relative;
 }

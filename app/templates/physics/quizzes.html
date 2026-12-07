@@ -14,7 +14,7 @@
       {{ formulario.hidden_tag() }}
       {{ field(formulario.title, 'clipboard-list', placeholder='Ex.: Revisão de Cinemática') }}
       {{ field(formulario.points_per_correct, 'zap', type='number', extra={'min': '0', 'max': '100'}) }}
-      {{ field(formulario.team_ids, 'users') }}
+      {{ field(formulario.team_ids, 'users', extra={'data-team-picker': 'true'}) }}
       <label style="display:flex;gap:8px;align-items:center;">
         {{ formulario.is_active() }} Disponível para os alunos
       </label>

@@ -30,16 +30,11 @@ class PhysicsTopicContentForm(FlaskForm):
 
 
 class PhysicsResourceForm(FlaskForm):
-    team_ids = SelectMultipleField(
-        "Compartilhar somente com estas turmas (deixe vazio para publicar para todos)",
-        coerce=int,
-        choices=[],
-    )
     title = StringField(
         "Título do material",
         validators=[DataRequired(message="Informe o título."), Length(max=160)],
     )
-    description = TextAreaField("Descrição (opcional)", validators=[Length(max=1000)])
+    description = TextAreaField("Descrição (opcional)")
     url = StringField(
         "Link da videoaula ou material (opcional se enviar arquivo)",
         validators=[Optional(), Length(max=1024)],

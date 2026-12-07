@@ -912,13 +912,12 @@ def gerenciar_materiais_fisica(topic_id, resource_id):
         abort(404)
 
     formulario = PhysicsResourceForm(obj=material)
-    equipes_ativas = [t for t in TeamService.listar_do_professor(current_user.id) if t.archived_at is None]
-    formulario.team_ids.choices = [(t.id, t.nome) for t in equipes_ativas]
-    if material is not None and request.method == "GET":
-        formulario.team_ids.data = [t.id for t in material.teams]
-        if not formulario.team_ids.data and material.team_id:
-            formulario.team_ids.data = [material.team_id]
     if formulario.validate_on_submit():
+        turmas_do_material = []
+        if material is not None:
+            turmas_do_material = [team.id for team in material.teams]
+            if not turmas_do_material and material.team_id:
+                turmas_do_material = [material.team_id]
         try:
             PhysicsResourceService.salvar_publico(
                 topic_id=topico.id,
@@ -928,7 +927,7 @@ def gerenciar_materiais_fisica(topic_id, resource_id):
                 arquivo=formulario.arquivo.data,
                 resource=material,
                 professor_id=current_user.id,
-                team_ids=formulario.team_ids.data,
+                team_ids=turmas_do_material,
             )
         except ResourceError as erro:
             if formulario.arquivo.data and formulario.arquivo.data.filename:
@@ -937,7 +936,7 @@ def gerenciar_materiais_fisica(topic_id, resource_id):
                 formulario.url.errors.append(str(erro))
         else:
             flash(
-                "Material publicado para as turmas selecionadas." if formulario.team_ids.data
+                "Material atualizado." if material is not None
                 else "Material publicado para todos os estudantes.", "success"
             )
             return redirect(
